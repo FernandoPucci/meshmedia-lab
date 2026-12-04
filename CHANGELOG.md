@@ -6,6 +6,24 @@ do software ou do protocolo.
 
 ## [Unreleased]
 
+### WebApp — transmissão inicial de imagens MM1
+
+- Adicionado upload, preview, seleção de codec, dimensões, níveis, payload e
+  modo de transmissão na interface.
+- Integrados o codec e o protocolo Python existentes no navegador via Pyodide,
+  sem reescrever os módulos de `src/meshmedia_lab`.
+- Adicionadas estimativa de bytes/fragmentos, envio por `sendChannelData()` com
+  `data_type=0xFFFF` e recepção/reassemblagem/decodificação local.
+- Alinhados texto e imagem ao `channelIdx` numérico atual do seletor; o
+  receptor agora diagnostica a chegada de datagramas binários por canal sem
+  tratá-los como mensagens de texto.
+- Adicionada uma leitura inicial da fila de mensagens ao conectar o receptor,
+  além da leitura disparada por `MsgWaiting`.
+- Mantidos FEC, retransmissão, transmissão progressiva e validação com hardware
+  físico fora desta etapa.
+- Adicionado intervalo operacional de 2 segundos entre pacotes enviados e
+  contador/barra de progresso de confirmações do Companion.
+
 ### Documentação por área
 
 - Adicionado `src/meshmedia_lab/codec/README.md` com o contrato dos codecs,

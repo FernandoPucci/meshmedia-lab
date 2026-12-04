@@ -1,11 +1,15 @@
 import { SerialOperationQueue } from "./serial-operation-queue.js";
 import { normalizeDeviceName } from "./device-name.js";
+import { normalizeChannelIndex } from "./channel-reference.js";
 
 const MESHCORE_JS_VERSION = "1.15.1";
 const MESHCORE_MODULE_URL =
   "https://cdn.jsdelivr.net/npm/@liamcottle/meshcore.js@1.15.1/src/index.js";
 const CONNECT_TIMEOUT_MS = 15_000;
 const OPERATION_TIMEOUT_MS = 12_000;
+const FLOOD_PATH_LENGTH = 0xff;
+export const MESHCORE_DATA_TYPE_DEV = 0xffff;
+export const IMAGE_PACKET_DELAY_MS = 2_000;
 
 const { Constants, WebSerialConnection } = await import(MESHCORE_MODULE_URL);
 
@@ -33,6 +37,12 @@ async function withTimeout(operation, timeoutMs, timeoutMessage) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+function wait(milliseconds) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
 }
 
 function waitForConnected(connection) {
@@ -76,11 +86,17 @@ function waitForConnected(connection) {
 }
 
 export class MeshCoreSerialAdapter {
-  constructor({ onMessage = () => {}, onStateChange = () => {}, onError = () => {} } = {}) {
+  constructor({
+    onMessage = () => {},
+    onChannelData = () => {},
+    onStateChange = () => {},
+    onError = () => {},
+  } = {}) {
     this.connection = null;
     this.channels = [];
     this.operations = new SerialOperationQueue();
     this.onMessage = onMessage;
+    this.onChannelData = onChannelData;
     this.onStateChange = onStateChange;
     this.onError = onError;
     this.handleDisconnected = () => this.handleConnectionDisconnected();
@@ -162,16 +178,26 @@ export class MeshCoreSerialAdapter {
       );
 
       // Keep only public channel metadata. In particular, do not retain channel secrets.
-      this.channels = channels.map((channel) => ({
-        channelIdx: channel.channelIdx,
-        name: channel.name || `Canal ${channel.channelIdx}`,
-      }));
+      this.channels = channels.map((channel) => {
+        const channelIdx = normalizeChannelIndex(channel.channelIdx);
+        if (channelIdx === null) {
+          throw new MeshCoreAdapterError(
+            "O Companion retornou um índice de canal inválido.",
+            "invalid-channel-response",
+          );
+        }
+        return {
+          channelIdx,
+          name: channel.name || `Canal ${channelIdx}`,
+        };
+      });
       return [...this.channels];
     });
   }
 
   async sendText(channelIdx, text) {
-    if (!Number.isInteger(channelIdx) || channelIdx < 0 || channelIdx > 255) {
+    const normalizedChannelIdx = normalizeChannelIndex(channelIdx);
+    if (normalizedChannelIdx === null) {
       throw new MeshCoreAdapterError("Índice de canal inválido.", "invalid-channel");
     }
     if (typeof text !== "string" || text.trim().length === 0) {
@@ -181,7 +207,7 @@ export class MeshCoreSerialAdapter {
     return this.operations.run(async () => {
       const connection = this.requireConnection();
       await withTimeout(
-        connection.sendChannelTextMessage(channelIdx, text.trim()),
+        connection.sendChannelTextMessage(normalizedChannelIdx, text.trim()),
         OPERATION_TIMEOUT_MS,
         "O Companion não confirmou o envio da mensagem.",
       );
@@ -231,6 +257,68 @@ export class MeshCoreSerialAdapter {
     });
   }
 
+  async sendBinaryPackets(channelIdx, packets, {
+    dataType = MESHCORE_DATA_TYPE_DEV,
+    onProgress = () => {},
+    interPacketDelayMs = IMAGE_PACKET_DELAY_MS,
+  } = {}) {
+    const normalizedChannelIdx = normalizeChannelIndex(channelIdx);
+    if (normalizedChannelIdx === null) {
+      throw new MeshCoreAdapterError("Índice de canal inválido.", "invalid-channel");
+    }
+    if (!Number.isInteger(dataType) || dataType < 0 || dataType > 0xffff) {
+      throw new MeshCoreAdapterError("Tipo de dados inválido.", "invalid-data-type");
+    }
+    if (!Array.isArray(packets) || packets.length === 0) {
+      throw new MeshCoreAdapterError("Nenhum pacote de imagem foi preparado.", "empty-image");
+    }
+    if (!Number.isInteger(interPacketDelayMs) || interPacketDelayMs < 0) {
+      throw new MeshCoreAdapterError(
+        "Intervalo entre pacotes inválido.",
+        "invalid-packet-delay",
+      );
+    }
+    if (packets.some((packet) => packet.length > 165)) {
+      throw new MeshCoreAdapterError(
+        "Um pacote excede o limite de 165 bytes do MeshCore.",
+        "payload-too-large",
+      );
+    }
+
+    return this.operations.run(async () => {
+      const connection = this.requireConnection();
+      if (typeof connection.sendChannelData !== "function") {
+        throw new MeshCoreAdapterError(
+          "Esta versão do Companion não oferece dados binários de canal.",
+          "unsupported-command",
+        );
+      }
+
+      for (let index = 0; index < packets.length; index += 1) {
+        await withTimeout(
+          connection.sendChannelData(
+            normalizedChannelIdx,
+            FLOOD_PATH_LENGTH,
+            new Uint8Array(),
+            dataType,
+            new Uint8Array(packets[index]),
+          ),
+          OPERATION_TIMEOUT_MS,
+          "O Companion não confirmou o envio do pacote de imagem.",
+        );
+        onProgress({
+          sent: index + 1,
+          total: packets.length,
+        });
+        if (index < packets.length - 1) {
+          await wait(interPacketDelayMs);
+        }
+      }
+
+      return packets.length;
+    });
+  }
+
   async readMessages() {
     return this.operations.run(async () => {
       const connection = this.requireConnection();
@@ -241,6 +329,17 @@ export class MeshCoreSerialAdapter {
       );
       const channelMessages = [];
       for (const waitingMessage of waitingMessages) {
+        if (waitingMessage?.channelData) {
+          const channelData = waitingMessage.channelData;
+          this.onChannelData({
+            channelIdx: normalizeChannelIndex(channelData.channelIdx),
+            dataType: channelData.dataType,
+            data: new Uint8Array(channelData.data),
+            pathLen: channelData.pathLen,
+            snr: channelData.snr,
+          });
+          continue;
+        }
         if (!waitingMessage?.channelMessage) {
           continue;
         }

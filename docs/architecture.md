@@ -42,6 +42,8 @@ codec.
 | Artefatos Issue #24 | `experiments/issue-24/` |
 | WebApp PoC serial/texto | `web/` |
 | Fila de operações Web Serial | `web/src/serial-operation-queue.js` |
+| Referência numérica de canal WebApp | `web/src/channel-reference.js` |
+| Runtime browser do codec/MM1 | `web/src/pyodide-codec.js` |
 
 ## Limites
 
@@ -266,17 +268,16 @@ Para desenvolvimento da PoC `0.1.0`, os assets também podem ser servidos por
 `web/docker-compose.yml`. Essas opções não participam do transporte: a porta
 serial continua sendo acessada diretamente pelo navegador.
 
-A WebApp deve consumir o codec Python existente em
-src/meshmedia_lab/codec/ **sem alterar ou reescrever sua implementação**.
-A hipótese inicial é executá-lo no navegador com Pyodide/WebAssembly. Essa
-hipótese precisa ser validada por uma prova de conceito; se não for possível
-executar o codec existente sem modificações, a implementação deve parar para
-revisão humana, sem criar um codec paralelo.
+A WebApp consome o codec e os módulos de protocolo Python existentes em
+`src/meshmedia_lab/` **sem alterar ou reescrever suas implementações**. A PoC
+executa esses módulos no navegador com Pyodide/WebAssembly; os arquivos Python
+são servidos como assets estáticos no desenvolvimento, Docker e publicação.
 
-A biblioteca meshcore.js será usada pela `WebSerialConnection` para o firmware
-MeshCore Companion compatível com USB. Sua API real para abertura da porta,
-notificações e envio de dados binários de grupo precisa ser confirmada antes
-de adotá-la para MM1. Web Bluetooth permanece como alternativa futura.
+A biblioteca meshcore.js usa `WebSerialConnection` para o firmware MeshCore
+Companion compatível com USB. A PoC usa `sendChannelData()` com
+`data_type=0xFFFF` para transportar pacotes MM1 v1; o limite aplicado é de
+165 bytes por mensagem de dados de canal. Web Bluetooth permanece como
+alternativa futura.
 
 ```mermaid
 flowchart LR
@@ -296,26 +297,39 @@ GitHub Pages entrega somente os assets estáticos. Upload, preview, codificaçã
 fragmentação, recepção, reassemblagem e decodificação devem ocorrer no
 navegador; imagens e pacotes não são enviados à hospedagem.
 
-A primeira entrega é uma prova de conceito publicada em HTTPS para validar:
-suporte Web Serial no navegador/plataforma, seleção e conexão da porta USB do
-Companion, leitura de informações básicas, seleção de canal e troca de uma mensagem de
-texto comum. Essa mensagem valida somente a comunicação do Companion; não
-transporta bytes MM1. A execução do codec existente no runtime browser fica
-para uma etapa posterior e não bloqueia o aceite inicial. Chrome/Edge desktop
-são o alvo inicial; suporte Linux deve ser testado cedo. A página deve detectar
-ausência de `navigator.serial` e orientar o usuário. Não declarar suporte a
-Firefox ou Safari para Web Serial sem adaptador validado.
+A primeira entrega validada em código foi a prova de texto. A etapa atual também
+prepara imagens com o codec Python via Pyodide, fragmenta pelo MM1 v1, estima
+mensagens, envia dados binários de canal e reassembla/decodifica no receptor.
+Ainda não há ensaio com duas placas físicas nem garantia de entrega sem perdas:
+FEC e retransmissão continuam fora do escopo. Chrome/Edge desktop são o alvo
+inicial; suporte Linux deve ser testado cedo. A página deve detectar ausência de
+`navigator.serial` e orientar o usuário. Não declarar suporte a Firefox ou
+Safari para Web Serial sem adaptador validado.
 
 O adaptador Web Serial/USB e as integrações de runtime serão componentes novos, externos
 aos módulos de codec existentes. O protocolo MM1 v1 e seus vetores de teste
 permanecem inalterados. A integração real continua sujeita a validação com duas
 placas físicas e aos limites efetivos do transporte MeshCore.
 
-Na PoC de texto, o adaptador mantém uma fila única para `getChannels()`,
-`sendChannelTextMessage()` e `getWaitingMessages()`. Isso evita que a notificação
-de mensagem pendente dispare um comando concorrente no mesmo enlace serial do
-Companion. A fila não altera o enquadramento do Companion, não transporta MM1 e
-é descartada ao desconectar para permitir uma nova seleção de porta.
+Na PoC, o adaptador mantém uma fila única para `getChannels()`,
+`sendChannelTextMessage()`, `sendChannelData()` e `getWaitingMessages()`. Isso
+evita que notificações de mensagem ou dados pendentes concorram com comandos no
+mesmo enlace serial do Companion. A fila não altera o wire format MM1 e é
+descartada ao desconectar para permitir uma nova seleção de porta.
+
+Texto e imagem resolvem o `channelIdx` numérico do valor atual do seletor no
+momento do envio. A posição visual da opção, o nome do canal e referências
+cacheadas não são usados como destino; o adaptador normaliza e valida o índice
+antes de chamar o Companion. Assim, os dois caminhos compartilham a mesma
+referência de canal sem alterar o pacote MM1 ou o enquadramento `GRP_DATA`.
+
+Após o handshake, a WebApp faz uma leitura inicial da fila do Companion e
+continua atendendo `MsgWaiting`. Isso cobre datagramas que chegaram antes da
+conexão da interface, sem transformar `GRP_DATA` em mensagem textual.
+
+O envio de imagens usa um intervalo operacional de 2 segundos entre pacotes
+MM1 confirmados pelo Companion. A UI acompanha confirmações com contador e
+barra de progresso; esse intervalo não é codificado nos pacotes.
 
 O topo da interface também exibe um campo editável para o nome do usuário,
 incluindo Unicode e emoticons, com confirmação explícita por `OK`. Até a

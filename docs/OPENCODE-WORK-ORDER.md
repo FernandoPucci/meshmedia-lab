@@ -247,9 +247,11 @@ módulos existentes de codec.
   serializadas no adaptador. A leitura automática disparada por
   `MsgWaiting` não pode concorrer com leitura de canais ou envio de texto.
 - A interface deve deixar visíveis o estado da porta USB/serial, o canal
-  selecionado e o resultado confirmado pelo Companion. Esta etapa transporta
-  somente texto comum; não deve apresentar texto como transporte de MM1
-  binário.
+  selecionado, a estimativa/progresso da imagem e o resultado confirmado pelo
+  Companion. Texto comum e dados binários MM1 devem usar operações distintas.
+- O envio inicial de imagem deve aguardar 2 segundos entre pacotes MM1 e
+  mostrar `enviadas/total` com barra percentual. O intervalo é operacional e
+  não altera o wire format.
 - Processar imagem, codec, preparação MM1, recepção e decodificação localmente
   no navegador. GitHub Pages entrega apenas assets estáticos.
 - Duas estações independentes abrem a mesma aplicação hospedada e conectam
@@ -272,10 +274,13 @@ módulos existentes de codec.
    não transporta bytes MM1.
 4. Prova de execução do codec Python existente via Pyodide/WebAssembly, sem
    alterar os arquivos do codec; conferir os vetores/testes de referência.
-5. Adaptador browser Web Serial para o mecanismo binário de grupo e para o pipeline
-   MM1 existente, com validação do limite real de payload.
-6. Só então evoluir para UI TX/RX de imagens e ensaio ponta a ponta com duas
-   Heltec V3.
+5. Adaptador browser Web Serial para o mecanismo binário de grupo e para o
+   pipeline MM1 existente, com validação do limite real de payload.
+6. UI TX/RX de imagens com estimativa, progresso e reassemblagem local.
+
+As etapas 4 a 6 possuem implementação incremental na branch de imagens; o
+ensaio ponta a ponta com duas Heltec V3 e a medição de rádio continuam
+pendentes.
 
 **Dependências:** a prova de conceito pode começar antes da conclusão de toda a
 Etapa E, pois serve para validar riscos técnicos de navegador e Web Serial. A

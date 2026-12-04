@@ -1929,13 +1929,32 @@ hardware identificados.
 - Web Bluetooth pode ser reavaliado posteriormente como adaptador alternativo,
   sem modificar o codec ou o núcleo MM1.
 
-Na PoC inicial de texto, todas as operações que compartilham a conexão serial
+Na PoC de texto e imagem, todas as operações que compartilham a conexão serial
 devem passar por uma fila única no adaptador. A leitura automática indicada por
-`MsgWaiting` não pode concorrer com `getChannels()` nem com
-`sendChannelTextMessage()`, pois o protocolo Companion associa as respostas à
-ordem dos comandos. A interface deve manter visíveis o estado da porta
-USB/serial, o canal selecionado e o resultado confirmado pelo Companion. Essa
-PoC transporta somente texto comum e não representa transporte de pacotes MM1.
+`MsgWaiting` não pode concorrer com `getChannels()`, `sendChannelTextMessage()`
+ou `sendChannelData()`, pois o protocolo Companion associa as respostas à ordem
+dos comandos. A interface deve manter visíveis o estado da porta USB/serial, o
+canal selecionado, a estimativa/progresso da imagem e o resultado confirmado
+pelo Companion. Pacotes MM1 devem usar dados binários de canal, nunca mensagens
+de texto.
+
+O índice de canal usado por texto e por cada fragmento de imagem deve ser
+resolvido a partir do valor atual do seletor no momento do envio. A posição da
+opção na lista, o nome do canal ou uma referência cacheada não substituem o
+`channelIdx` numérico retornado pelo Companion. O adaptador deve normalizar e
+validar esse índice antes de chamar a operação correspondente, mantendo o
+mesmo canal selecionado como referência nos dois caminhos.
+
+Depois de conectar, a estação receptora deve drenar uma vez a fila já existente
+do Companion, além de continuar respondendo a `MsgWaiting`. Assim, fragmentos
+recebidos antes da conclusão do handshake não dependem de uma nova notificação
+para iniciar a reassemblagem.
+
+No envio inicial de imagens, o transmissor deve aguardar 2 segundos entre a
+confirmação de um pacote MM1 e o início do próximo. A interface deve exibir o
+contador de pacotes enviados e uma barra percentual baseada nas confirmações
+recebidas do Companion. Esse intervalo é uma política operacional da PoC, não
+um campo nem uma alteração do wire format MM1.
 
 ### 29.3.4 Compatibilidade de navegadores
 
@@ -1977,10 +1996,11 @@ substituir o material criptográfico do MeshCore.
   mensagem valida somente a comunicação do Companion; não transporta bytes MM1
   nem substitui a validação do transporte binário. Não começar pela interface
   completa de imagens.
-- Em uma etapa posterior, a execução do codec Python existente no navegador
-  via Pyodide/WebAssembly deve ser comprovada sem modificar seus arquivos, APIs
-  ou testes. Se necessário, validar a execução do pacote/protocolo MM1 existente
-  no mesmo runtime. Essa etapa não bloqueia o aceite inicial de serial e texto.
+- A execução do codec e do protocolo Python existentes no navegador via
+  Pyodide/WebAssembly foi integrada de forma incremental sem modificar seus
+  arquivos, APIs ou testes. A interface já prepara, estima e reassembla o
+  caminho legado de imagens MM1; a validação com hardware físico e a entrega
+  sem perdas continuam pendentes.
 - A escolha de meshcore.js, Pyodide e bundler deverá ser confirmada por
   protótipo, documentação upstream, compatibilidade, licença e tamanho/carga
   inicial. Não assumir que uma biblioteca oferece operações que ainda não
@@ -1997,8 +2017,8 @@ substituir o material criptográfico do MeshCore.
   mas não deve ser habilitada por padrão sem decisão específica. ACK/NACK,
   retransmissão de aplicação e transmissão progressiva continuam indisponíveis.
 - Não customizar inicialmente firmware MeshCore nem o aplicativo oficial. BLE
-  pode ser avaliado como alternativa de conectividade se Web Serial não for
-  viável, mas não é requisito inicial.
+  continua como alternativa de conectividade, enquanto a implementação atual
+  de imagens usa Web Serial/USB.
 - Tiling acima dos limites atuais dos codecs e refinamento progressivo ficam
   fora do escopo inicial.
 

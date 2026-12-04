@@ -205,14 +205,18 @@ datagramas UDP, medir a quantidade de mensagens e visualizar a imagem
 reconstruida sem alterar o nucleo do codec.
 
 A pasta [`web/`](web/README.md) contém a PoC estática browser-only de conexão ao
-MeshCore Companion por Web Serial/USB e troca de mensagens de texto. Ela ainda não
-transmite imagens, pacotes MM1 ou dados binários. Para executá-la localmente:
+MeshCore Companion por Web Serial/USB e troca de mensagens de texto/imagens. Ela
+ainda não presta suporte a FEC ou retransmissão, mas já prepara, estima, envia e
+recebe imagens MM1 por dados binários de canal. Para executá-la localmente:
 
 ```bash
-python3 -m http.server 8000 --directory web
+python3 -m http.server 8000 --directory .
 # ou
 docker compose -f web/docker-compose.yml up --build
 ```
+
+Abra <http://localhost:8000/web/> quando usar o servidor Python. O Docker
+continua disponível em <http://localhost:8000/>.
 
 ## Estrutura
 
@@ -222,7 +226,7 @@ docker compose -f web/docker-compose.yml up --build
 ├── sdd/                     # Especificacao orientadora do projeto
 ├── apps/                    # Aplicacoes e README dos testes locais
 │   └── local/               # TX, RX, logs e integracao Pillow
-├── web/                     # PoC WebApp estática Web Serial/texto
+├── web/                     # PoC WebApp estática Web Serial/texto/imagem
 ├── src/meshmedia_lab/
 │   ├── application/         # Casos de uso e pipeline
 │   ├── codec/               # Encoder e decoder de imagem

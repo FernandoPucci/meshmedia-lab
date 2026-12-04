@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="PoC browser-only do MeshMedia Lab para MeshCore Companion USB">
+    <meta name="description" content="PoC browser-only do MeshMedia Lab para imagens MM1 via MeshCore Companion USB">
     <title>MeshMedia Lab — PoC USB/Serial</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./styles.css">
@@ -15,7 +15,7 @@
         <h1>Companion USB/Serial</h1>
         <p class="intro">
           Prova de conceito browser-only para conectar por USB ao MeshCore
-          Companion e trocar mensagens de texto em um canal.
+          Companion e trocar mensagens e imagens MM1 em um canal.
         </p>
         <div class="firmware-name-panel" aria-live="polite">
           <p class="eyebrow">Nome gravado no firmware</p>
@@ -115,10 +115,117 @@
         </p>
       </section>
 
+      <section class="card" aria-labelledby="image-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">4. Imagem MM1</p>
+            <h2 id="image-heading">Preparar e enviar imagem</h2>
+          </div>
+        </div>
+
+        <form id="image-form">
+          <label class="field-label" for="image-input">Imagem de origem</label>
+          <input id="image-input" class="field" type="file" accept="image/*">
+          <canvas id="image-preview" class="image-canvas" hidden></canvas>
+
+          <div class="image-settings">
+            <label class="field-group">
+              <span class="field-label">Codec</span>
+              <select id="image-codec" class="field">
+                <option value="grayscale">Grayscale packed</option>
+                <option value="rgb332">RGB332</option>
+              </select>
+            </label>
+            <label class="field-group">
+              <span class="field-label">Largura</span>
+              <input id="image-width" class="field" type="number" min="1" max="128" value="32">
+            </label>
+            <label class="field-group">
+              <span class="field-label">Altura</span>
+              <input id="image-height" class="field" type="number" min="1" max="128" value="32">
+            </label>
+            <label class="field-group">
+              <span class="field-label">Níveis</span>
+              <select id="image-levels" class="field">
+                <option value="2">2</option>
+                <option value="4">4</option>
+                <option value="8">8</option>
+                <option value="16" selected>16</option>
+                <option value="256">256</option>
+              </select>
+            </label>
+            <label class="field-group">
+              <span class="field-label">Payload MM1</span>
+              <select id="image-payload" class="field">
+                <option value="20">20 bytes</option>
+                <option value="40">40 bytes</option>
+                <option value="60">60 bytes</option>
+                <option value="64" selected>64 bytes</option>
+                <option value="80">80 bytes</option>
+                <option value="100">100 bytes</option>
+                <option value="120">120 bytes</option>
+                <option value="144">144 bytes</option>
+              </select>
+            </label>
+            <label class="field-group">
+              <span class="field-label">Transmissão</span>
+              <select id="image-transmission-mode" class="field">
+                <option value="legacy" selected>Legacy</option>
+                <option value="descriptor">Descriptor</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="button-row">
+            <button id="prepare-image-button" class="button button-secondary" type="submit" disabled>
+              Preparar e estimar
+            </button>
+            <button id="send-image-button" class="button button-primary" type="button" disabled>
+              Enviar imagem
+            </button>
+          </div>
+        </form>
+
+        <p id="image-status" class="status-text" role="status" aria-live="polite">
+          Escolha uma imagem para preparar a transmissão.
+        </p>
+        <div class="image-progress" aria-live="polite">
+          <progress id="image-progress-bar" class="image-progress-bar" max="1" value="0"></progress>
+          <output id="image-progress-label">0/0</output>
+        </div>
+
+        <dl class="facts image-estimate">
+          <div>
+            <dt>Bytes codificados</dt>
+            <dd id="image-encoded-bytes">—</dd>
+          </div>
+          <div>
+            <dt>Mensagens estimadas</dt>
+            <dd id="image-message-count">—</dd>
+          </div>
+          <div>
+            <dt>Bytes MM1 totais</dt>
+            <dd id="image-packet-bytes">—</dd>
+          </div>
+          <div>
+            <dt>Identificador</dt>
+            <dd id="image-id-display">—</dd>
+          </div>
+        </dl>
+
+        <div class="received-panel image-received-panel">
+          <p class="field-label">Imagem recebida</p>
+          <canvas id="received-image-canvas" class="image-canvas" hidden></canvas>
+          <p id="received-image-status" class="hint">
+            Nenhuma imagem MM1 recebida.
+          </p>
+        </div>
+      </section>
+
       <section class="card" aria-labelledby="message-heading">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">4. Mensagem de teste</p>
+            <p class="eyebrow">5. Mensagem de teste</p>
             <h2 id="message-heading">Texto comum do MeshCore</h2>
           </div>
         </div>
@@ -137,7 +244,7 @@
               Enviar mensagem
             </button>
             <button id="receive-button" class="button button-secondary" type="button" disabled>
-              Verificar mensagens
+              Verificar mensagens e bytes
             </button>
           </div>
         </form>
@@ -171,7 +278,7 @@
 
       <footer class="footer">
         <p>
-          PoC USB/Serial v0.1.0 — não implementa imagens, MM1, FEC ou dados binários.
+          PoC USB/Serial v0.1.0 — imagens MM1 sem FEC ou retransmissão.
         </p>
       </footer>
     </main>

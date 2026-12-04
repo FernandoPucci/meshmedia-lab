@@ -6,6 +6,7 @@ on:
       - master
     paths:
       - "web/**"
+      - "src/meshmedia_lab/**"
       - ".github/workflows/deploy-webapp.yml"
   workflow_dispatch:
 
@@ -30,6 +31,9 @@ jobs:
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
+
+      - name: Include Python codec and protocol sources
+        run: cp -R src/meshmedia_lab web/src/meshmedia_lab
 
       - name: Upload static artifact
         uses: actions/upload-pages-artifact@v3
