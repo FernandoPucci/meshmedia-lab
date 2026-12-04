@@ -13,11 +13,15 @@ Docker não acessa a porta serial e não funciona como backend ou proxy.
 - conexão USB ao firmware MeshCore Companion por Web Serial;
 - leitura dos canais disponíveis;
 - envio e recepção de mensagens de texto comuns;
+- campo local de nome do usuário no topo, com suporte a Unicode e emoticons;
 - diagnóstico somente em memória no navegador.
 
 Esta entrega **não** implementa codec, Pyodide, MM1, FEC, reassemblagem ou
 transporte binário. A mensagem de texto é somente um teste funcional do
 Companion e não deve carregar bytes MM1.
+
+O nome do usuário é apenas uma informação visual local: não é persistido e não
+é enviado ao Companion.
 
 ## Requisitos
 

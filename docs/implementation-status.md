@@ -69,7 +69,7 @@ que a capacidade existe.
 | Harness RS-only | Issue #24 | Isolado, sem MM1 v1 | Implementado | `benchmarks/issue24/strategies.py`, sem `Packet` ou CRC |
 | Metricas de mensagens e conclusao | Issue #24 | Especificado | Implementado | `benchmarks/issue24/runner.py`, JSON/CSV e testes |
 | Comparacao visual Issue #24 | Issue #24 | Especificado | Implementado | `benchmarks/issue24/viewer.py`, viewer local com nearest-neighbor |
-| WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/texto definida | Parcial | `web/` PoC `0.1.0` com página estática, detecção Web Serial, conexão Companion USB, fila de operações seriais, canais, mensagens de texto e execução por terminal/Docker Compose; sem hardware validado, codec browser, MM1 ou transporte binário |
+| WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/texto definida | Parcial | `web/` PoC `0.1.0` com página estática, campo local de nome com Unicode/emoticons, detecção Web Serial, conexão Companion USB, fila de operações seriais, canais, mensagens de texto e execução por terminal/Docker Compose; sem hardware validado, codec browser, MM1 ou transporte binário |
 
 ## Comportamento atual
 

@@ -17,6 +17,21 @@
           Prova de conceito browser-only para conectar por USB ao MeshCore
           Companion e trocar mensagens de texto em um canal.
         </p>
+        <div class="user-name-field">
+          <label class="user-name-label" for="user-name-input">Nome do usuário</label>
+          <input
+            id="user-name-input"
+            class="user-name-input"
+            type="text"
+            maxlength="48"
+            autocomplete="nickname"
+            placeholder="Digite seu nome 😊"
+            aria-describedby="user-name-hint"
+          >
+          <p id="user-name-hint" class="hint">
+            Campo local da página; aceita nomes, acentos e emoticons.
+          </p>
+        </div>
       </header>
 
       <section class="card" aria-labelledby="support-heading">

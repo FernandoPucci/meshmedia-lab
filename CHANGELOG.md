@@ -6,6 +6,20 @@ do software ou do protocolo.
 
 ## [Unreleased]
 
+### Documentação por área
+
+- Adicionado `src/meshmedia_lab/codec/README.md` com o contrato dos codecs,
+  exemplos de API, limites e links para testes.
+- Criado no README raiz um índice de READMEs da WebApp, codec, aplicações
+  locais e experimentos.
+
+### WebApp — identificação visual local
+
+- Adicionado campo destacado no topo para editar o nome do usuário, com suporte
+  a Unicode e emoticons.
+- O nome permanece local à página e não altera mensagens, transporte ou wire
+  format MM1.
+
 ### WebApp USB/serial — versão inicial `0.1.0`
 
 - Versionada a PoC browser-only de conexão ao MeshCore Companion por

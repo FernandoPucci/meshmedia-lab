@@ -1798,6 +1798,11 @@ deve executar o caminho de preparação/codificação e considerar os limites
 efetivos de cada camada, inclusive eventuais cabeçalhos e restrições do
 transporte MeshCore.
 
+Na PoC inicial, a página deve exibir no topo um campo de nome do usuário
+editável em tamanho destacado. O campo aceita texto Unicode, incluindo
+emoticons, e seu valor é apenas uma preferência visual local: não é persistido,
+não é incluído na mensagem de texto e não altera o protocolo MM1.
+
 ## 29.2 Estação receptora
 
 A interface RX deverá permitir:

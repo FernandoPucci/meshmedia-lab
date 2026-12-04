@@ -316,3 +316,7 @@ Na PoC de texto, o adaptador mantém uma fila única para `getChannels()`,
 de mensagem pendente dispare um comando concorrente no mesmo enlace serial do
 Companion. A fila não altera o enquadramento do Companion, não transporta MM1 e
 é descartada ao desconectar para permitir uma nova seleção de porta.
+
+O topo da interface também exibe um campo editável para o nome do usuário,
+incluindo Unicode e emoticons. Esse valor permanece no DOM da página, sem
+persistência e sem participação no protocolo Companion/MM1.
