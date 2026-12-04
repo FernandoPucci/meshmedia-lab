@@ -1,3 +1,6 @@
+import { SerialOperationQueue } from "./serial-operation-queue.js";
+import { normalizeDeviceName } from "./device-name.js";
+
 const MESHCORE_JS_VERSION = "1.15.1";
 const MESHCORE_MODULE_URL =
   "https://cdn.jsdelivr.net/npm/@liamcottle/meshcore.js@1.15.1/src/index.js";
@@ -76,7 +79,7 @@ export class MeshCoreSerialAdapter {
   constructor({ onMessage = () => {}, onStateChange = () => {}, onError = () => {} } = {}) {
     this.connection = null;
     this.channels = [];
-    this.readingMessages = false;
+    this.operations = new SerialOperationQueue();
     this.onMessage = onMessage;
     this.onStateChange = onStateChange;
     this.onError = onError;
@@ -108,8 +111,8 @@ export class MeshCoreSerialAdapter {
 
       this.connection = connection;
       connection.on("disconnected", this.handleDisconnected);
-      connection.on(Constants.PushCodes.MsgWaiting, this.handleMessageWaiting);
       await waitForConnected(connection);
+      connection.on(Constants.PushCodes.MsgWaiting, this.handleMessageWaiting);
       this.emitState("connected");
       return this.connectionDetails();
     } catch (error) {
@@ -124,6 +127,7 @@ export class MeshCoreSerialAdapter {
       }
       this.connection = null;
       this.channels = [];
+      this.operations = new SerialOperationQueue();
       this.emitState("error", { error });
       throw error;
     }
@@ -138,6 +142,7 @@ export class MeshCoreSerialAdapter {
 
     this.connection = null;
     this.channels = [];
+    this.operations = new SerialOperationQueue();
     connection.off("disconnected", this.handleDisconnected);
     connection.off(Constants.PushCodes.MsgWaiting, this.handleMessageWaiting);
     try {
@@ -148,23 +153,24 @@ export class MeshCoreSerialAdapter {
   }
 
   async listChannels() {
-    const connection = this.requireConnection();
-    const channels = await withTimeout(
-      connection.getChannels(),
-      OPERATION_TIMEOUT_MS,
-      "A leitura dos canais demorou mais que o esperado.",
-    );
+    return this.operations.run(async () => {
+      const connection = this.requireConnection();
+      const channels = await withTimeout(
+        connection.getChannels(),
+        OPERATION_TIMEOUT_MS,
+        "A leitura dos canais demorou mais que o esperado.",
+      );
 
-    // Keep only public channel metadata. In particular, do not retain channel secrets.
-    this.channels = channels.map((channel) => ({
-      channelIdx: channel.channelIdx,
-      name: channel.name || `Canal ${channel.channelIdx}`,
-    }));
-    return [...this.channels];
+      // Keep only public channel metadata. In particular, do not retain channel secrets.
+      this.channels = channels.map((channel) => ({
+        channelIdx: channel.channelIdx,
+        name: channel.name || `Canal ${channel.channelIdx}`,
+      }));
+      return [...this.channels];
+    });
   }
 
   async sendText(channelIdx, text) {
-    const connection = this.requireConnection();
     if (!Number.isInteger(channelIdx) || channelIdx < 0 || channelIdx > 255) {
       throw new MeshCoreAdapterError("Índice de canal inválido.", "invalid-channel");
     }
@@ -172,21 +178,62 @@ export class MeshCoreSerialAdapter {
       throw new MeshCoreAdapterError("Digite uma mensagem antes de enviar.", "empty-message");
     }
 
-    await withTimeout(
-      connection.sendChannelTextMessage(channelIdx, text.trim()),
-      OPERATION_TIMEOUT_MS,
-      "O Companion não confirmou o envio da mensagem.",
-    );
+    return this.operations.run(async () => {
+      const connection = this.requireConnection();
+      await withTimeout(
+        connection.sendChannelTextMessage(channelIdx, text.trim()),
+        OPERATION_TIMEOUT_MS,
+        "O Companion não confirmou o envio da mensagem.",
+      );
+    });
+  }
+
+  async setDeviceName(name) {
+    let normalizedName;
+    try {
+      normalizedName = normalizeDeviceName(name);
+    } catch (error) {
+      throw new MeshCoreAdapterError(error.message, error.code);
+    }
+
+    return this.operations.run(async () => {
+      const connection = this.requireConnection();
+      if (typeof connection.setAdvertName !== "function") {
+        throw new MeshCoreAdapterError(
+          "Esta versão do Companion não oferece alteração do nome.",
+          "unsupported-command",
+        );
+      }
+      await withTimeout(
+        connection.setAdvertName(normalizedName),
+        OPERATION_TIMEOUT_MS,
+        "O Companion não confirmou a alteração do nome.",
+      );
+      return normalizedName;
+    });
+  }
+
+  async getFirmwareName() {
+    return this.operations.run(async () => {
+      const connection = this.requireConnection();
+      if (typeof connection.getSelfInfo !== "function") {
+        throw new MeshCoreAdapterError(
+          "Esta versão do Companion não permite ler o nome do aparelho.",
+          "unsupported-command",
+        );
+      }
+      const selfInfo = await withTimeout(
+        connection.getSelfInfo(),
+        OPERATION_TIMEOUT_MS,
+        "A leitura do nome do aparelho demorou mais que o esperado.",
+      );
+      return typeof selfInfo?.name === "string" ? selfInfo.name.trim() : "";
+    });
   }
 
   async readMessages() {
-    const connection = this.requireConnection();
-    if (this.readingMessages) {
-      return [];
-    }
-
-    this.readingMessages = true;
-    try {
+    return this.operations.run(async () => {
+      const connection = this.requireConnection();
       const waitingMessages = await withTimeout(
         connection.getWaitingMessages(),
         OPERATION_TIMEOUT_MS,
@@ -208,9 +255,7 @@ export class MeshCoreSerialAdapter {
         this.onMessage(message);
       }
       return channelMessages;
-    } finally {
-      this.readingMessages = false;
-    }
+    });
   }
 
   connectionDetails() {
@@ -243,12 +288,12 @@ export class MeshCoreSerialAdapter {
     }
     this.connection = null;
     this.channels = [];
+    this.operations = new SerialOperationQueue();
     this.emitState("disconnected");
   }
 
   handleOperationError(error) {
     this.onError(error);
-    this.emitState("error", { error });
   }
 
   emitState(status, extra = {}) {

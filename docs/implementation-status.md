@@ -12,7 +12,7 @@ mas esta matriz e a referencia para distinguir proposta, plano e implementacao.
 | Versao do protocolo binario | `1` |
 | Revisao do SDD | `0.9.2-draft` |
 | Conformidade | Parcial |
-| Ultima revisao | 2026-11-25 |
+| Ultima revisao | 2026-12-04 |
 
 As versoes do software estao declaradas em `pyproject.toml` e
 `src/meshmedia_lab/__init__.py`. A versao do protocolo e declarada por
@@ -69,7 +69,7 @@ que a capacidade existe.
 | Harness RS-only | Issue #24 | Isolado, sem MM1 v1 | Implementado | `benchmarks/issue24/strategies.py`, sem `Packet` ou CRC |
 | Metricas de mensagens e conclusao | Issue #24 | Especificado | Implementado | `benchmarks/issue24/runner.py`, JSON/CSV e testes |
 | Comparacao visual Issue #24 | Issue #24 | Especificado | Implementado | `benchmarks/issue24/viewer.py`, viewer local com nearest-neighbor |
-| WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/texto definida | Parcial | `web/` com página estática, detecção Web Serial, conexão Companion USB, canais e mensagens de texto; sem hardware validado, codec browser, MM1 ou transporte binário |
+| WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/texto definida | Parcial | `web/` PoC `0.1.0` com página estática, leitura/gravação do nome via `SELF_INFO`/`SET_ADVERT_NAME`, detecção Web Serial, conexão Companion USB, fila de operações seriais, canais, mensagens de texto e execução por terminal/Docker Compose; sem hardware validado, codec browser, MM1 ou transporte binário |
 
 ## Comportamento atual
 
@@ -270,3 +270,38 @@ uma porta USB/serial real para validar a conexão.
 Ainda não há evidência de conexão Web Serial, seleção de canal ou entrega por
 rádio com duas placas MeshCore reais. A PoC não valida codec, Pyodide, MM1, FEC,
 `GRP_DATA` ou transmissão binária.
+
+## Verificação do ajuste USB/serial (2026-12-04)
+
+O adaptador da PoC mantém uma fila única para operações que usam o mesmo enlace
+serial. Assim, a leitura automática de mensagens disparada por `MsgWaiting` não
+concorre com a leitura de canais nem com o envio de texto. A fila é reiniciada
+quando a porta é encerrada ou desconectada, permitindo reconexão sem herdar
+operações pendentes da conexão anterior.
+
+Verificações executadas:
+
+```bash
+cd web
+npm test
+node --check src/app.js
+node --check src/meshcore-adapter.js
+node --check src/device-name.js
+node --check src/serial-operation-queue.js
+node --check src/support.js
+```
+
+Resultado: 10 testes JavaScript passaram e os cinco módulos passaram na
+verificação de sintaxe. O teste continua sendo de código/mocks locais; ainda não
+há validação com porta USB física, duas placas, rádio, MM1 ou transporte
+binário. Um smoke test em Chrome headless carregou `web/index.html` servido em
+`localhost` e confirmou os elementos de nome do firmware; o ambiente headless
+não fornece uma porta USB/serial física.
+
+## Versionamento e execução da interface inicial (2026-12-04)
+
+A interface de teste está identificada como `0.1.0` em `web/package.json`.
+`web/Dockerfile` e `web/docker-compose.yml` empacotam somente os assets
+estáticos em Nginx; o container não acessa portas seriais nem adiciona backend.
+As instruções para o servidor HTTP no terminal e para Docker Compose estão em
+`web/README.md` e também resumidas no README da raiz.

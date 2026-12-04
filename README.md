@@ -186,11 +186,18 @@ Documentacao complementar:
   locais e artefatos visuais do experimento RGB332.
 - [`docs/meshcore-reference.md`](docs/meshcore-reference.md): formato MeshCore, limites de pacote e encaixe do MM1.
 - [`docs/error-control.md`](docs/error-control.md): CRC, FEC, Reed-Solomon e plano de afericao.
-- [`web/README.md`](web/README.md): PoC da WebApp estática browser-only para Web Serial/USB e texto.
-- [`experiments/issue-24/README.md`](experiments/issue-24/README.md):
-  executor e artefatos da comparacao CRC/FEC da Issue #24.
 - [`docs/references.md`](docs/references.md): referencias academicas, normativas e tecnicas.
 - [`CHANGELOG.md`](CHANGELOG.md): historico de software, protocolo e especificacao.
+
+READMEs por área:
+
+- [`web/README.md`](web/README.md): interface web de teste USB/Serial, execução
+  no terminal e Docker Compose.
+- [`src/meshmedia_lab/codec/README.md`](src/meshmedia_lab/codec/README.md):
+  codecs grayscale packed e RGB332, API e testes.
+- [`apps/README.md`](apps/README.md): aplicações TX/RX locais e ensaios UDP.
+- [`experiments/issue-24/README.md`](experiments/issue-24/README.md): harness
+  experimental de comparação CRC/FEC.
 
 A pasta [`apps/`](apps/README.md) contem as aplicacoes de teste local do
 protocolo. Elas permitem executar TX e RX em processos separados, observar os
@@ -199,7 +206,13 @@ reconstruida sem alterar o nucleo do codec.
 
 A pasta [`web/`](web/README.md) contém a PoC estática browser-only de conexão ao
 MeshCore Companion por Web Serial/USB e troca de mensagens de texto. Ela ainda não
-transmite imagens, pacotes MM1 ou dados binários.
+transmite imagens, pacotes MM1 ou dados binários. Para executá-la localmente:
+
+```bash
+python3 -m http.server 8000 --directory web
+# ou
+docker compose -f web/docker-compose.yml up --build
+```
 
 ## Estrutura
 

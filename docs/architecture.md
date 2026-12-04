@@ -41,6 +41,7 @@ codec.
 | Executor Issue #24 | `benchmarks/issue24/` e `benchmarks/issue24_experiment.py` |
 | Artefatos Issue #24 | `experiments/issue-24/` |
 | WebApp PoC serial/texto | `web/` |
+| Fila de operações Web Serial | `web/src/serial-operation-queue.js` |
 
 ## Limites
 
@@ -260,6 +261,11 @@ A aplicação web é planejada como uma página estática hospedada em GitHub Pa
 Web Serial/USB, sem instalar software, clonar o repositório, iniciar backend
 local ou executar Docker/Python na máquina.
 
+Para desenvolvimento da PoC `0.1.0`, os assets também podem ser servidos por
+`python3 -m http.server` ou pelo Nginx definido em
+`web/docker-compose.yml`. Essas opções não participam do transporte: a porta
+serial continua sendo acessada diretamente pelo navegador.
+
 A WebApp deve consumir o codec Python existente em
 src/meshmedia_lab/codec/ **sem alterar ou reescrever sua implementação**.
 A hipótese inicial é executá-lo no navegador com Pyodide/WebAssembly. Essa
@@ -304,3 +310,18 @@ O adaptador Web Serial/USB e as integrações de runtime serão componentes novo
 aos módulos de codec existentes. O protocolo MM1 v1 e seus vetores de teste
 permanecem inalterados. A integração real continua sujeita a validação com duas
 placas físicas e aos limites efetivos do transporte MeshCore.
+
+Na PoC de texto, o adaptador mantém uma fila única para `getChannels()`,
+`sendChannelTextMessage()` e `getWaitingMessages()`. Isso evita que a notificação
+de mensagem pendente dispare um comando concorrente no mesmo enlace serial do
+Companion. A fila não altera o enquadramento do Companion, não transporta MM1 e
+é descartada ao desconectar para permitir uma nova seleção de porta.
+
+O topo da interface também exibe um campo editável para o nome do usuário,
+incluindo Unicode e emoticons, com confirmação explícita por `OK`. Até a
+confirmação, o valor permanece no DOM da página. Após `OK`, o adaptador
+serializado envia `SET_ADVERT_NAME` ao Companion; o nome não é persistido pelo
+navegador, não participa das mensagens nem do protocolo MM1.
+Após o handshake, a aplicação consulta `SELF_INFO` por uma operação serial
+enfileirada e mostra o nome retornado pelo firmware em destaque. O mesmo título
+é atualizado quando `SET_ADVERT_NAME` confirma uma alteração.

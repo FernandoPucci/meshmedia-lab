@@ -17,6 +17,35 @@
           Prova de conceito browser-only para conectar por USB ao MeshCore
           Companion e trocar mensagens de texto em um canal.
         </p>
+        <div class="firmware-name-panel" aria-live="polite">
+          <p class="eyebrow">Nome gravado no firmware</p>
+          <h2 id="firmware-name-display" class="firmware-name-display">
+            Nome não carregado
+          </h2>
+        </div>
+        <form id="user-name-form" class="user-name-field">
+          <label class="user-name-label" for="user-name-input">Nome do usuário / aparelho</label>
+          <input
+            id="user-name-input"
+            class="user-name-input"
+            type="text"
+            maxlength="48"
+            autocomplete="nickname"
+            placeholder="Digite seu nome 😊"
+            aria-describedby="user-name-hint"
+          >
+          <div class="button-row user-name-actions">
+            <button id="user-name-save-button" class="button button-primary" type="submit" disabled>
+              OK
+            </button>
+          </div>
+          <p id="user-name-hint" class="hint">
+            Aceita acentos e emoticons. Clique em OK conectado para gravar no firmware.
+          </p>
+          <p id="user-name-status" class="status-text" role="status" aria-live="polite">
+            Digite um nome; a gravação exige conexão com o aparelho.
+          </p>
+        </form>
       </header>
 
       <section class="card" aria-labelledby="support-heading">
@@ -142,7 +171,7 @@
 
       <footer class="footer">
         <p>
-          PoC de conectividade apenas — não implementa imagens, MM1, FEC ou dados binários.
+          PoC USB/Serial v0.1.0 — não implementa imagens, MM1, FEC ou dados binários.
         </p>
       </footer>
     </main>
