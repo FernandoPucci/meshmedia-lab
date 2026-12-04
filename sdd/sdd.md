@@ -1799,9 +1799,17 @@ efetivos de cada camada, inclusive eventuais cabeçalhos e restrições do
 transporte MeshCore.
 
 Na PoC inicial, a página deve exibir no topo um campo de nome do usuário
-editável em tamanho destacado. O campo aceita texto Unicode, incluindo
-emoticons, e seu valor é apenas uma preferência visual local: não é persistido,
-não é incluído na mensagem de texto e não altera o protocolo MM1.
+editável em tamanho destacado e um botão explícito `OK`. O campo aceita texto
+Unicode, incluindo emoticons, e permanece apenas local até a confirmação. Ao
+clicar em `OK` com a conexão ativa, o adaptador deve usar o comando Companion
+`SET_ADVERT_NAME` para gravar o nome no firmware. O nome não é persistido pelo
+navegador, não é incluído na mensagem de texto e não altera o protocolo MM1.
+Antes do envio, a interface deve rejeitar nomes vazios, caracteres proibidos pelo
+firmware e nomes acima de 31 bytes UTF-8.
+Após conectar, a interface deve ler o `SELF_INFO` do Companion e exibir o nome
+efetivamente gravado no firmware em um título destacado. Depois de uma
+alteração confirmada, esse título deve ser atualizado com o valor retornado pelo
+comando; ao desconectar, deve indicar que o nome não está disponível.
 
 ## 29.2 Estação receptora
 

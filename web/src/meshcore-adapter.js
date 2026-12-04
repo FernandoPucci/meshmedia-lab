@@ -1,4 +1,5 @@
 import { SerialOperationQueue } from "./serial-operation-queue.js";
+import { normalizeDeviceName } from "./device-name.js";
 
 const MESHCORE_JS_VERSION = "1.15.1";
 const MESHCORE_MODULE_URL =
@@ -184,6 +185,49 @@ export class MeshCoreSerialAdapter {
         OPERATION_TIMEOUT_MS,
         "O Companion não confirmou o envio da mensagem.",
       );
+    });
+  }
+
+  async setDeviceName(name) {
+    let normalizedName;
+    try {
+      normalizedName = normalizeDeviceName(name);
+    } catch (error) {
+      throw new MeshCoreAdapterError(error.message, error.code);
+    }
+
+    return this.operations.run(async () => {
+      const connection = this.requireConnection();
+      if (typeof connection.setAdvertName !== "function") {
+        throw new MeshCoreAdapterError(
+          "Esta versão do Companion não oferece alteração do nome.",
+          "unsupported-command",
+        );
+      }
+      await withTimeout(
+        connection.setAdvertName(normalizedName),
+        OPERATION_TIMEOUT_MS,
+        "O Companion não confirmou a alteração do nome.",
+      );
+      return normalizedName;
+    });
+  }
+
+  async getFirmwareName() {
+    return this.operations.run(async () => {
+      const connection = this.requireConnection();
+      if (typeof connection.getSelfInfo !== "function") {
+        throw new MeshCoreAdapterError(
+          "Esta versão do Companion não permite ler o nome do aparelho.",
+          "unsupported-command",
+        );
+      }
+      const selfInfo = await withTimeout(
+        connection.getSelfInfo(),
+        OPERATION_TIMEOUT_MS,
+        "A leitura do nome do aparelho demorou mais que o esperado.",
+      );
+      return typeof selfInfo?.name === "string" ? selfInfo.name.trim() : "";
     });
   }
 

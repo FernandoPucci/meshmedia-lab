@@ -78,6 +78,29 @@ h2 {
   font-size: 1.05rem;
 }
 
+.firmware-name-panel {
+  max-width: 680px;
+  margin-top: 1.35rem;
+  padding: 1rem 1.15rem 1.15rem;
+  border-left: 5px solid #2563eb;
+  border-radius: 0.75rem;
+  background: #f5f9ff;
+}
+
+.firmware-name-panel .eyebrow {
+  margin-bottom: 0.45rem;
+}
+
+.firmware-name-display {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #102a56;
+  font-size: clamp(2rem, 8vw, 4rem);
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
 .user-name-field {
   max-width: 680px;
   margin-top: 1.35rem;

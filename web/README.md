@@ -20,8 +20,12 @@ Esta entrega **não** implementa codec, Pyodide, MM1, FEC, reassemblagem ou
 transporte binário. A mensagem de texto é somente um teste funcional do
 Companion e não deve carregar bytes MM1.
 
-O nome do usuário é apenas uma informação visual local: não é persistido e não
-é enviado ao Companion.
+O nome do usuário não é persistido pelo navegador nem incluído nas mensagens.
+Depois de conectar o Companion, clique em `OK` para enviá-lo pelo comando
+`SET_ADVERT_NAME` e gravá-lo no firmware. O firmware aceita até 31 bytes UTF-8;
+emoticons ocupam mais de um byte e caracteres proibidos são rejeitados antes
+do envio. O nome atualmente gravado é lido por `SELF_INFO` após a conexão e
+aparece no título destacado da página.
 
 ## Requisitos
 
@@ -40,10 +44,11 @@ A integração usa, por enquanto, um import ESM versionado da biblioteca
 `src/meshcore-adapter.js`; nenhum segredo, mensagem ou dado de mídia é enviado
 para o CDN.
 
-A biblioteca foi escolhida porque expõe `WebSerialConnection`, `getChannels()`,
-`sendChannelTextMessage()` e `getWaitingMessages()`. A conexão é aberta a
-`115200` baud pelo protocolo serial do Companion. O envio binário
-`sendChannelData()` não é usado nesta PoC.
+A biblioteca foi escolhida porque expõe `WebSerialConnection`, `getSelfInfo()`,
+`setAdvertName()`, `getChannels()`, `sendChannelTextMessage()` e
+`getWaitingMessages()`. A conexão é aberta a `115200` baud pelo protocolo
+serial do Companion. O envio binário `sendChannelData()` não é usado nesta
+PoC.
 
 O adaptador serializa as operações de canais, envio e leitura de mensagens na
 mesma conexão. Isso evita que a notificação de mensagem pendente concorra com

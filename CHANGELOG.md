@@ -17,8 +17,11 @@ do software ou do protocolo.
 
 - Adicionado campo destacado no topo para editar o nome do usuário, com suporte
   a Unicode e emoticons.
-- O nome permanece local à página e não altera mensagens, transporte ou wire
+- Adicionado botão `OK` para gravar o nome no firmware Companion com
+  `SET_ADVERT_NAME`; o nome não entra nas mensagens, no transporte ou no wire
   format MM1.
+- O nome retornado pelo firmware via `SELF_INFO` agora aparece como título
+  destacado e é atualizado após uma gravação confirmada.
 
 ### WebApp USB/serial — versão inicial `0.1.0`
 

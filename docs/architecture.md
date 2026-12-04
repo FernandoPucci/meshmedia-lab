@@ -318,5 +318,10 @@ Companion. A fila não altera o enquadramento do Companion, não transporta MM1 
 é descartada ao desconectar para permitir uma nova seleção de porta.
 
 O topo da interface também exibe um campo editável para o nome do usuário,
-incluindo Unicode e emoticons. Esse valor permanece no DOM da página, sem
-persistência e sem participação no protocolo Companion/MM1.
+incluindo Unicode e emoticons, com confirmação explícita por `OK`. Até a
+confirmação, o valor permanece no DOM da página. Após `OK`, o adaptador
+serializado envia `SET_ADVERT_NAME` ao Companion; o nome não é persistido pelo
+navegador, não participa das mensagens nem do protocolo MM1.
+Após o handshake, a aplicação consulta `SELF_INFO` por uma operação serial
+enfileirada e mostra o nome retornado pelo firmware em destaque. O mesmo título
+é atualizado quando `SET_ADVERT_NAME` confirma uma alteração.

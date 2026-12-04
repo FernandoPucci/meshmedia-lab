@@ -227,8 +227,13 @@ módulos existentes de codec.
 - Frontend browser-only para upload, preview, dimensões, codec, estimativas,
   progresso e imagem recebida.
 - Exibir no topo da PoC um campo grande para edição do nome do usuário, com
-  suporte a Unicode/emoticons. Esse valor é local à página e não deve ser
-  enviado ao Companion nem persistido nesta etapa.
+  suporte a Unicode/emoticons e um botão `OK`. O valor fica local até a
+  confirmação; `OK` deve enviá-lo ao Companion pelo comando
+  `SET_ADVERT_NAME`, sem colocá-lo em mensagens ou no MM1 e sem persisti-lo no
+  navegador.
+- Após a conexão, ler `SELF_INFO` e mostrar o nome retornado pelo firmware em
+  título destacado; atualizar esse título depois de um `OK` bem-sucedido e
+  limpá-lo ao desconectar.
 - A PoC inicial deve possuir uma versão identificável e instruções reproduzíveis
   no README para execução por servidor HTTP no terminal e por Docker Compose.
   O container deve servir somente os assets estáticos; não deve acessar a porta

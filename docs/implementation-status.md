@@ -69,7 +69,7 @@ que a capacidade existe.
 | Harness RS-only | Issue #24 | Isolado, sem MM1 v1 | Implementado | `benchmarks/issue24/strategies.py`, sem `Packet` ou CRC |
 | Metricas de mensagens e conclusao | Issue #24 | Especificado | Implementado | `benchmarks/issue24/runner.py`, JSON/CSV e testes |
 | Comparacao visual Issue #24 | Issue #24 | Especificado | Implementado | `benchmarks/issue24/viewer.py`, viewer local com nearest-neighbor |
-| WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/texto definida | Parcial | `web/` PoC `0.1.0` com página estática, campo local de nome com Unicode/emoticons, detecção Web Serial, conexão Companion USB, fila de operações seriais, canais, mensagens de texto e execução por terminal/Docker Compose; sem hardware validado, codec browser, MM1 ou transporte binário |
+| WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/texto definida | Parcial | `web/` PoC `0.1.0` com página estática, leitura/gravação do nome via `SELF_INFO`/`SET_ADVERT_NAME`, detecção Web Serial, conexão Companion USB, fila de operações seriais, canais, mensagens de texto e execução por terminal/Docker Compose; sem hardware validado, codec browser, MM1 ou transporte binário |
 
 ## Comportamento atual
 
@@ -286,15 +286,17 @@ cd web
 npm test
 node --check src/app.js
 node --check src/meshcore-adapter.js
+node --check src/device-name.js
 node --check src/serial-operation-queue.js
 node --check src/support.js
 ```
 
-Resultado: 6 testes JavaScript passaram e os quatro módulos passaram na
+Resultado: 10 testes JavaScript passaram e os cinco módulos passaram na
 verificação de sintaxe. O teste continua sendo de código/mocks locais; ainda não
 há validação com porta USB física, duas placas, rádio, MM1 ou transporte
 binário. Um smoke test em Chrome headless carregou `web/index.html` servido em
-`localhost`; o ambiente headless não fornece uma porta USB/serial física.
+`localhost` e confirmou os elementos de nome do firmware; o ambiente headless
+não fornece uma porta USB/serial física.
 
 ## Versionamento e execução da interface inicial (2026-12-04)
 
