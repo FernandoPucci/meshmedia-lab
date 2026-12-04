@@ -6,11 +6,21 @@ do software ou do protocolo.
 
 ## [Unreleased]
 
+### WebApp USB/serial — versão inicial `0.1.0`
+
+- Versionada a PoC browser-only de conexão ao MeshCore Companion por
+  Web Serial/USB e troca de mensagens de texto.
+- Documentadas as execuções por `python3 -m http.server` e Docker Compose.
+- Adicionados `web/Dockerfile` e `web/docker-compose.yml` para servir os assets
+  estáticos sem backend ou acesso serial no container.
+
 ### WebApp browser-only — atualização documental do SDD
 
-- Substituída a arquitetura-alvo localhost/backend serial por WebApp estática em GitHub Pages/HTTPS, com conexão direta Web Bluetooth ao MeshCore Companion.
+- Consolidada a arquitetura-alvo como WebApp estática em GitHub Pages/HTTPS,
+  com conexão direta Web Serial/USB ao MeshCore Companion.
 - Registrada como regra explícita a reutilização do codec Python existente sem reescrita ou alteração; Pyodide/WebAssembly permanece hipótese a validar em prova de conceito.
-- Definida a sequência incremental de validação BLE, runtime do codec e integração MM1, sem declarar a integração MeshCore implementada.
+- Definida a sequência incremental de validação USB/serial, runtime do codec e
+  integração MM1, sem declarar a integração MeshCore implementada.
 
 ### WebApp browser-only — PoC BLE/texto (substituída)
 
@@ -31,6 +41,8 @@ do software ou do protocolo.
   `WebSerialConnection` a 115200 baud.
 - Mantido o mesmo fluxo de canais e mensagens de texto, sem alterar codec,
   protocolo MM1 ou transporte binário.
+- Serializadas no adaptador as operações de canais, envio e leitura automática
+  de mensagens para evitar concorrência no enlace do Companion.
 - Web Bluetooth permanece somente como alternativa futura nesta etapa.
 
 ### Issue #24 — harness experimental CRC/FEC

@@ -1880,6 +1880,10 @@ testes e vetores atuais permanecem como referência de conformidade.
 - O GitHub Pages entrega apenas HTML, CSS, JavaScript, WebAssembly e os demais
   assets da aplicação. O conteúdo de mídia e os pacotes MeshCore não devem ser
   enviados ao GitHub ou a um servidor remoto.
+- Para desenvolvimento e validação inicial, os mesmos assets podem ser servidos
+  por um servidor HTTP local no terminal ou por um container Docker Compose.
+  Essas opções são somente formas de servir arquivos estáticos: não introduzem
+  backend, proxy serial ou processamento fora do navegador.
 - Cada estação opera de forma independente: uma aba/navegador conectado ao
   Companion transmissor e outra estação conectada ao Companion receptor.
 - A permissão de acesso à porta serial deve ser solicitada por ação explícita
@@ -1911,6 +1915,14 @@ hardware identificados.
   inclusive overhead, e não somente o limite de fragmentação MM1.
 - Web Bluetooth pode ser reavaliado posteriormente como adaptador alternativo,
   sem modificar o codec ou o núcleo MM1.
+
+Na PoC inicial de texto, todas as operações que compartilham a conexão serial
+devem passar por uma fila única no adaptador. A leitura automática indicada por
+`MsgWaiting` não pode concorrer com `getChannels()` nem com
+`sendChannelTextMessage()`, pois o protocolo Companion associa as respostas à
+ordem dos comandos. A interface deve manter visíveis o estado da porta
+USB/serial, o canal selecionado e o resultado confirmado pelo Companion. Essa
+PoC transporta somente texto comum e não representa transporte de pacotes MM1.
 
 ### 29.3.4 Compatibilidade de navegadores
 

@@ -226,11 +226,22 @@ módulos existentes de codec.
 
 - Frontend browser-only para upload, preview, dimensões, codec, estimativas,
   progresso e imagem recebida.
+- A PoC inicial deve possuir uma versão identificável e instruções reproduzíveis
+  no README para execução por servidor HTTP no terminal e por Docker Compose.
+  O container deve servir somente os assets estáticos; não deve acessar a porta
+  serial nem criar um backend intermediário.
 - Usar `WebSerialConnection` de meshcore.js para conexão USB com o Companion;
   confirmar API, licença, notificações e envio de dados binários antes de
   fixar dependência.
 - Manter o firmware Companion compatível com USB como caminho primário desta
   PoC. Web Bluetooth é alternativa futura, não pré-requisito.
+- Na PoC de texto, as operações que usam o mesmo enlace serial devem ser
+  serializadas no adaptador. A leitura automática disparada por
+  `MsgWaiting` não pode concorrer com leitura de canais ou envio de texto.
+- A interface deve deixar visíveis o estado da porta USB/serial, o canal
+  selecionado e o resultado confirmado pelo Companion. Esta etapa transporta
+  somente texto comum; não deve apresentar texto como transporte de MM1
+  binário.
 - Processar imagem, codec, preparação MM1, recepção e decodificação localmente
   no navegador. GitHub Pages entrega apenas assets estáticos.
 - Duas estações independentes abrem a mesma aplicação hospedada e conectam
