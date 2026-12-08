@@ -360,8 +360,8 @@ habilitado no RX. Nao sao medições de MeshCore, LoRa ou radio real.
 
 | Imagem | Dados codificados | Mensagens TX/RX | Payload total | Bytes MM1 totais | Overhead total | Saida RX |
 |---|---:|---:|---:|---:|---:|---|
-| `test-images/64x64.jpeg` | 2048 bytes | 32 | 2048 bytes | 2720 bytes | 672 bytes | PNG grayscale `64x64` |
-| `test-images/32x32.jpeg` | 512 bytes | 8 | 512 bytes | 680 bytes | 168 bytes | PNG grayscale `32x32` |
+| `test-images/62x64/64x64.jpeg` | 2048 bytes | 32 | 2048 bytes | 2720 bytes | 672 bytes | PNG grayscale `64x64` |
+| `test-images/32x32/32x32.jpeg` | 512 bytes | 8 | 512 bytes | 680 bytes | 168 bytes | PNG grayscale `32x32` |
 
 Os valores seguem o empacotamento atual de 4 bits por pixel:
 

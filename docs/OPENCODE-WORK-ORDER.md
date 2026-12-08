@@ -256,7 +256,10 @@ módulos existentes de codec.
 - O receptor deve validar cada fragmento uma vez, deduplicar por número de
   fragmento e somente reassemblar/decodificar quando todos os fragmentos
   únicos estiverem presentes. Inatividade deve gerar diagnóstico de fragmentos
-  faltantes, sem prometer retransmissão.
+  faltantes, sem prometer retransmissão. Quando for possível inferir as
+  posições dos fragmentos, a tela pode exibir uma prévia parcial marcada como
+  incompleta, usando o codec existente e preenchendo áreas ausentes com valor
+  neutro; isso não é transmissão progressiva.
 - O envio inicial de imagem deve aguardar 2 segundos entre pacotes MM1 e
   mostrar `enviadas/total` com barra percentual. O intervalo é operacional e
   não altera o wire format.

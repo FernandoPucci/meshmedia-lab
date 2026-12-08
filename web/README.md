@@ -62,7 +62,11 @@ locais. Cada fragmento é validado e deduplicado antes de ser acumulado; a
 reassemblagem/decodificação só é executada quando todos os fragmentos únicos
 estão disponíveis. Se não houver novos fragmentos por 15 segundos, a tela
 informa a recepção incompleta e lista os fragmentos faltantes. Isso é
-diagnóstico local, não retransmissão.
+diagnóstico local, não retransmissão. Quando existem fragmentos suficientes
+para inferir as posições dos dados, a tela também mostra uma prévia parcial:
+os fragmentos ausentes são preenchidos com preto e a mensagem informa que a
+imagem não está completa. A prévia não é exportada como imagem válida nem
+representa transmissão progressiva.
 
 O payload MM1 é limitado a `144` bytes para manter o pacote completo dentro do
 limite de `165` bytes de dados de canal MeshCore. O transporte usa

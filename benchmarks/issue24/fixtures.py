@@ -148,7 +148,8 @@ def _cat_fixture(
 ) -> GrayPixels:
     if Image is None:
         raise RuntimeError(
-            "Pillow is required to generate TEST-03 from test-images/cat.jpeg"
+            "Pillow is required to generate TEST-03 from "
+            "test-images/256x256/cat.jpeg"
         )
     with Image.open(source_path) as source:
         grayscale = source.convert("L").resize(
@@ -186,7 +187,7 @@ def build_fixture(
         description = "gradientes e variacoes tonais"
         source_path = None
     elif fixture_id == "TEST-03":
-        path = source_root / "test-images" / "cat.jpeg"
+        path = source_root / "test-images" / "256x256" / "cat.jpeg"
         if not path.exists():
             raise FileNotFoundError(path)
         pixels = _cat_fixture(width, height, path)

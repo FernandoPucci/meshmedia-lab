@@ -152,7 +152,8 @@ payload MM1 de 64 bytes e não inclui o envelope MeshCore real.
 - `reports/`: comparação Markdown e gráficos SVG.
 
 As imagens `TEST-01` e `TEST-02` são geradas deterministicamente. `TEST-03`
-usa `test-images/cat.jpeg`, existente no repositório, como fixture de detalhes.
+usa `test-images/256x256/cat.jpeg`, existente no repositório, como fixture de
+detalhes.
 
 Os resultados gerados são locais e devem ser identificados pelo commit,
 ambiente e seed registrados nos JSONs.

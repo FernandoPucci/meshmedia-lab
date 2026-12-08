@@ -1834,7 +1834,12 @@ A interface RX deverá permitir:
    caracterizar inatividade, manter os dados parciais e informar no quadro de
    recepção quais fragmentos estão faltando. Essa indicação não é
    retransmissão nem altera o wire format MM1.
-9. Permitir salvar/exportar a imagem reconstruída.
+9. Quando houver dados suficientes para posicionar os fragmentos, exibir uma
+   prévia parcial usando o codec existente, preencher áreas sem dados com um
+   valor neutro e marcar claramente que a imagem não está completa. Essa prévia
+   é apenas diagnóstico local; não substitui a imagem reconstruída nem cria
+   transmissão progressiva.
+10. Permitir salvar/exportar a imagem reconstruída.
 
 ## 29.3 Arquitetura lógica
 

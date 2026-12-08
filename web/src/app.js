@@ -1,6 +1,7 @@
 import { detectWebSerialSupport, formatConnectionError } from "./support.js";
 import {
   decodePackets,
+  decodePartialPackets,
   inspectPacket,
   prepareTransmission,
 } from "./pyodide-codec.js";
@@ -219,7 +220,54 @@ function armIncomingImageTimeout(key, session) {
     addActivity(
       `Recepção da imagem ${session.imageId} inativa; faltam ${missing.length} fragmento(s): ${missing.join(", ")}.`,
     );
+    incomingImageQueue = incomingImageQueue
+      .then(() => showPartialIncomingImage(key, session))
+      .catch((error) => {
+        const message = formatConnectionError(error);
+        elements.receivedImageStatus.textContent =
+          `Recepção incompleta; não foi possível gerar a prévia: ${message}`;
+        addActivity(
+          `Falha ao gerar prévia parcial da imagem ${session.imageId}: ${message}`,
+        );
+      });
   }, INCOMING_IMAGE_IDLE_TIMEOUT_MS);
+}
+
+async function showPartialIncomingImage(key, session) {
+  if (
+    incomingImageSessions.get(key) !== session
+    || session.packets.size >= session.total
+    || session.partialPreviewShown
+  ) {
+    return;
+  }
+
+  const result = await decodePartialPackets(
+    getIncomingImagePackets(session),
+    handleIncomingRuntimeStatus,
+  );
+  if (!result.pixels) {
+    elements.receivedImageStatus.textContent =
+      `Recepção incompleta; não foi possível gerar uma prévia parcial: ${result.reason || "dados insuficientes"}.`;
+    addActivity(
+      `Prévia parcial da imagem ${session.imageId} indisponível: ${result.reason || "dados insuficientes"}.`,
+    );
+    return;
+  }
+
+  session.partialPreviewShown = true;
+  displayReceivedImageMetadata(session);
+  drawPixels(elements.receivedImageCanvas, result.pixels);
+  const missing = getMissingIncomingImageFragments(session);
+  elements.receivedImageStatus.textContent =
+    `Prévia parcial da imagem ${session.imageId}: `
+    + `${session.packets.size}/${session.total} mensagem(ns); `
+    + `faltam ${missing.length} (${missing.slice(0, 8).join(", ")}${missing.length > 8 ? "…" : ""}). `
+    + "Áreas sem dados aparecem em preto.";
+  addActivity(
+    `Prévia parcial da imagem ${session.imageId} exibida; `
+    + `faltam ${missing.length} fragmento(s).`,
+  );
 }
 
 function updateImageParameterControls() {
@@ -658,6 +706,9 @@ async function processIncomingChannelData({
     inspection,
     receivedAt,
   });
+  if (!progress.duplicate) {
+    session.partialPreviewShown = false;
+  }
   updateReceivedImageProgress(
     session,
     progress.duplicate ? " — fragmento duplicado ignorado." : "",
