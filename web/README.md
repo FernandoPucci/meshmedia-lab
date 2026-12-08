@@ -13,12 +13,16 @@ Docker não acessa a porta serial e não funciona como backend ou proxy.
 - conexão USB ao firmware MeshCore Companion por Web Serial;
 - leitura dos canais disponíveis;
 - envio e recepção de mensagens de texto comuns;
+- upload, preview, parametrização e estimativa de imagens MM1;
+- envio de fragmentos MM1 por dados binários de canal;
+- recepção, reassemblagem e decodificação de imagens MM1;
 - campo local de nome do usuário no topo, com suporte a Unicode e emoticons;
 - diagnóstico somente em memória no navegador.
 
-Esta entrega **não** implementa codec, Pyodide, MM1, FEC, reassemblagem ou
-transporte binário. A mensagem de texto é somente um teste funcional do
-Companion e não deve carregar bytes MM1.
+O codec e o protocolo Python existentes são executados no navegador por
+Pyodide. A imagem usa o caminho legado MM1 v1 e dados binários de canal
+`0xFFFF` (`DATA_TYPE_DEV`). FEC, retransmissão seletiva e transmissão
+progressiva continuam fora desta etapa.
 
 O nome do usuário não é persistido pelo navegador nem incluído nas mensagens.
 Depois de conectar o Companion, clique em `OK` para enviá-lo pelo comando
@@ -26,6 +30,36 @@ Depois de conectar o Companion, clique em `OK` para enviá-lo pelo comando
 emoticons ocupam mais de um byte e caracteres proibidos são rejeitados antes
 do envio. O nome atualmente gravado é lido por `SELF_INFO` após a conexão e
 aparece no título destacado da página.
+
+## Fluxo de imagem
+
+1. Escolha uma imagem local; a página gera preview sem enviá-la à hospedagem.
+2. Selecione `grayscale` ou `rgb332`, dimensão, níveis, payload e modo
+   `legacy`/`descriptor`.
+3. Clique em **Preparar e estimar**. O Pyodide carrega o codec/protocolo Python
+   existente, produz os bytes codificados e calcula os fragmentos MM1 reais.
+4. Selecione um canal e clique em **Enviar imagem**. O índice é lido do
+   seletor no momento do clique; preparar a imagem antes de escolher o canal
+   não fixa nem troca o destino.
+5. A estação receptora lê `channelData`, valida CRC, reassembla os fragmentos e
+   mostra a imagem reconstruída.
+
+O payload binário não aparece no painel de “Última mensagem recebida”, pois não
+é uma mensagem de texto. A recepção ocorre automaticamente após
+`MsgWaiting`; o botão **Verificar mensagens e bytes** também força a leitura da
+fila do Companion. A WebApp também drena essa fila uma vez ao conectar, para
+não perder datagramas que chegaram antes do handshake. A atividade registra o
+índice do canal e o tamanho de cada datagrama recebido.
+
+O payload MM1 é limitado a `144` bytes para manter o pacote completo dentro do
+limite de `165` bytes de dados de canal MeshCore. O transporte usa
+`data_type=0xFFFF`. A primeira preparação pode demorar mais porque baixa e
+inicializa o Pyodide; a execução posterior usa o runtime em cache do navegador.
+O envio aguarda 2 segundos entre pacotes e mostra o contador/barra de progresso;
+isso reduz a concorrência com a fila de transmissão do Companion, mas não
+substitui retransmissão nem confirma entrega pelo rádio.
+FEC, retransmissão seletiva e transmissão progressiva ainda não estão
+habilitados.
 
 ## Requisitos
 
@@ -47,28 +81,32 @@ para o CDN.
 A biblioteca foi escolhida porque expõe `WebSerialConnection`, `getSelfInfo()`,
 `setAdvertName()`, `getChannels()`, `sendChannelTextMessage()` e
 `getWaitingMessages()`. A conexão é aberta a `115200` baud pelo protocolo
-serial do Companion. O envio binário `sendChannelData()` não é usado nesta
-PoC.
+serial do Companion. O envio binário `sendChannelData()` é usado para os
+fragmentos MM1, com o índice numérico do canal selecionado e `path_len=0xFF`
+para flood.
 
 O adaptador serializa as operações de canais, envio e leitura de mensagens na
 mesma conexão. Isso evita que a notificação de mensagem pendente concorra com
 um comando que ainda aguarda resposta do Companion. A fila é descartada ao
 desconectar para permitir uma nova conexão limpa.
 
-O uso via ESM remoto evita introduzir um bundler ou dependências de build antes
-de comprovar o fluxo USB/serial. Antes da integração MM1, a dependência deverá ser
-reavaliada quanto a bundle browser, política de carregamento, versão fixada e
-limites reais do Companion.
+O uso via ESM remoto e Pyodide evita introduzir um bundler ou dependências de
+build nesta etapa. Antes de ampliar para FEC, BLE ou distribuição offline, as
+dependências deverão ser reavaliadas quanto a bundle browser, política de
+carregamento, versões fixadas e limites reais do Companion.
+
+Os módulos Python são servidos em `/src/meshmedia_lab`. Por isso, o servidor
+Python deve ser iniciado na raiz do repositório, e não com `--directory web`.
 
 ## Execução pelo terminal
 
 Na raiz do repositório, execute:
 
 ```bash
-python3 -m http.server 8000 --directory web
+python3 -m http.server 8000 --directory .
 ```
 
-Abra <http://localhost:8000/> no Chrome ou Edge. Para encerrar, pressione
+Abra <http://localhost:8000/web/> no Chrome ou Edge. Para encerrar, pressione
 `Ctrl+C`.
 
 O usuário final não precisa instalar Python quando a aplicação estiver publicada
@@ -105,7 +143,8 @@ docker compose -f web/docker-compose.yml down
 ```
 
 O acesso Web Serial continua sendo concedido pelo navegador à origem
-`localhost`; o container apenas entrega `index.html`, CSS e JavaScript.
+`localhost`. O container também entrega os módulos Python do codec/protocolo
+para o Pyodide, mas não acessa portas seriais nem funciona como backend.
 
 ## Publicação
 

@@ -1,4 +1,13 @@
 import { detectWebSerialSupport, formatConnectionError } from "./support.js";
+import {
+  decodePackets,
+  inspectPacket,
+  prepareTransmission,
+} from "./pyodide-codec.js";
+import {
+  findChannelByIndex,
+  normalizeChannelIndex,
+} from "./channel-reference.js";
 
 const elements = {
   supportBadge: document.querySelector("#support-badge"),
@@ -16,6 +25,26 @@ const elements = {
   refreshChannelsButton: document.querySelector("#refresh-channels-button"),
   channelSelect: document.querySelector("#channel-select"),
   channelStatus: document.querySelector("#channel-status"),
+  imageForm: document.querySelector("#image-form"),
+  imageInput: document.querySelector("#image-input"),
+  imagePreview: document.querySelector("#image-preview"),
+  imageCodec: document.querySelector("#image-codec"),
+  imageWidth: document.querySelector("#image-width"),
+  imageHeight: document.querySelector("#image-height"),
+  imageLevels: document.querySelector("#image-levels"),
+  imagePayload: document.querySelector("#image-payload"),
+  imageTransmissionMode: document.querySelector("#image-transmission-mode"),
+  prepareImageButton: document.querySelector("#prepare-image-button"),
+  sendImageButton: document.querySelector("#send-image-button"),
+  imageStatus: document.querySelector("#image-status"),
+  imageEncodedBytes: document.querySelector("#image-encoded-bytes"),
+  imageMessageCount: document.querySelector("#image-message-count"),
+  imagePacketBytes: document.querySelector("#image-packet-bytes"),
+  imageIdDisplay: document.querySelector("#image-id-display"),
+  imageProgressBar: document.querySelector("#image-progress-bar"),
+  imageProgressLabel: document.querySelector("#image-progress-label"),
+  receivedImageCanvas: document.querySelector("#received-image-canvas"),
+  receivedImageStatus: document.querySelector("#received-image-status"),
   messageForm: document.querySelector("#message-form"),
   messageInput: document.querySelector("#message-input"),
   sendButton: document.querySelector("#send-button"),
@@ -26,12 +55,19 @@ const elements = {
   activityLog: document.querySelector("#activity-log"),
 };
 
+const MESHCORE_DATA_TYPE_DEV = 0xffff;
 const support = detectWebSerialSupport();
 let adapter = null;
 let adapterModulePromise = null;
 let channels = [];
 let connectionState = "disconnected";
 let savingUserName = false;
+let sourceImage = null;
+let preparedImage = null;
+let preparingImage = false;
+let sendingImage = false;
+const incomingImageSessions = new Map();
+let incomingImageQueue = Promise.resolve();
 
 function setBadge(element, label, variant = "neutral") {
   element.textContent = label;
@@ -52,13 +88,160 @@ function setFirmwareName(name) {
   elements.firmwareNameDisplay.textContent = name || "Nome não configurado";
 }
 
-function selectedChannel() {
-  if (!elements.channelSelect.value) {
-    return null;
+function setImageStatus(message) {
+  elements.imageStatus.textContent = message;
+}
+
+function resetEstimate() {
+  elements.imageEncodedBytes.textContent = "—";
+  elements.imageMessageCount.textContent = "—";
+  elements.imagePacketBytes.textContent = "—";
+  elements.imageIdDisplay.textContent = "—";
+  elements.imageProgressBar.max = 1;
+  elements.imageProgressBar.value = 0;
+  elements.imageProgressLabel.textContent = "0/0";
+}
+
+function setImageProgress(sent, total) {
+  const safeTotal = Math.max(0, total);
+  const percentage = safeTotal ? Math.round((sent / safeTotal) * 100) : 0;
+  elements.imageProgressBar.max = safeTotal || 1;
+  elements.imageProgressBar.value = Math.min(sent, safeTotal);
+  elements.imageProgressLabel.textContent = `${sent}/${safeTotal} (${percentage}%)`;
+}
+
+function updateImageParameterControls() {
+  const rgb332 = elements.imageCodec.value === "rgb332";
+  const maxDimension = rgb332 ? 64 : 128;
+  const normalizeDimension = (value) =>
+    Math.min(maxDimension, Math.max(1, Math.round(Number(value) || 32)));
+  elements.imageWidth.max = String(maxDimension);
+  elements.imageHeight.max = String(maxDimension);
+  elements.imageWidth.value = String(normalizeDimension(elements.imageWidth.value));
+  elements.imageHeight.value = String(normalizeDimension(elements.imageHeight.value));
+  elements.imageLevels.disabled = rgb332;
+}
+
+function invalidatePreparedImage() {
+  preparedImage = null;
+  resetEstimate();
+  updateControls();
+}
+
+function imageLuma(red, green, blue) {
+  return Math.round((299 * red + 587 * green + 114 * blue) / 1000);
+}
+
+function drawPixels(canvas, pixels) {
+  if (!pixels?.length || !pixels[0]?.length) {
+    canvas.hidden = true;
+    return;
   }
-  return channels.find(
-    (channel) => String(channel.channelIdx) === elements.channelSelect.value,
-  ) || null;
+  const height = pixels.length;
+  const width = pixels[0].length;
+  const imageData = new ImageData(width, height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const pixel = pixels[y][x];
+      const offset = (y * width + x) * 4;
+      const red = Array.isArray(pixel) ? pixel[0] : pixel;
+      const green = Array.isArray(pixel) ? pixel[1] : pixel;
+      const blue = Array.isArray(pixel) ? pixel[2] : pixel;
+      imageData.data[offset] = red;
+      imageData.data[offset + 1] = green;
+      imageData.data[offset + 2] = blue;
+      imageData.data[offset + 3] = 255;
+    }
+  }
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext("2d").putImageData(imageData, 0, 0);
+  canvas.hidden = false;
+}
+
+async function loadSourceImage(file) {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = await new Promise((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error("Não foi possível abrir a imagem."));
+      element.src = objectUrl;
+    });
+    const maxSourceDimension = 512;
+    const scale = Math.min(
+      1,
+      maxSourceDimension / Math.max(image.naturalWidth, image.naturalHeight),
+    );
+    const width = Math.max(1, Math.round(image.naturalWidth * scale));
+    const height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.drawImage(image, 0, 0, width, height);
+    const rgba = context.getImageData(0, 0, width, height).data;
+    const pixels = [];
+    for (let y = 0; y < height; y += 1) {
+      const row = [];
+      for (let x = 0; x < width; x += 1) {
+        const offset = (y * width + x) * 4;
+        row.push([rgba[offset], rgba[offset + 1], rgba[offset + 2]]);
+      }
+      pixels.push(row);
+    }
+    return { pixels, width, height };
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+function randomImageId() {
+  const value = new Uint16Array(1);
+  if (globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(value);
+    return value[0] || 1;
+  }
+  return (Date.now() & 0xffff) || 1;
+}
+
+function imageRequest() {
+  updateImageParameterControls();
+  const codec = elements.imageCodec.value;
+  return {
+    pixels: codec === "grayscale"
+      ? sourceImage.pixels.map((row) =>
+        row.map(([red, green, blue]) => imageLuma(red, green, blue)),
+      )
+      : sourceImage.pixels,
+    codec,
+    width: Number(elements.imageWidth.value),
+    height: Number(elements.imageHeight.value),
+    levels: codec === "grayscale" ? Number(elements.imageLevels.value) : 0,
+    payload: Number(elements.imagePayload.value),
+    transmission_mode: elements.imageTransmissionMode.value,
+    image_id: randomImageId(),
+  };
+}
+
+function displayEstimate(result) {
+  elements.imageEncodedBytes.textContent = `${result.encoded_length} bytes`;
+  elements.imageMessageCount.textContent = `${result.packet_count}`;
+  elements.imagePacketBytes.textContent = `${result.packet_bytes} bytes`;
+  elements.imageIdDisplay.textContent = String(result.image_id);
+  setImageProgress(0, result.packet_count);
+}
+
+function handleRuntimeStatus(message) {
+  setImageStatus(message);
+}
+
+function selectedChannel() {
+  return findChannelByIndex(channels, elements.channelSelect.value);
+}
+
+function selectedChannelIndex() {
+  return normalizeChannelIndex(elements.channelSelect.value);
 }
 
 function updateControls() {
@@ -75,6 +258,9 @@ function updateControls() {
   elements.sendButton.disabled = !connected || !hasChannel;
   elements.receiveButton.disabled = !connected;
   elements.userNameSaveButton.disabled = savingUserName || !hasUserName;
+  elements.prepareImageButton.disabled = !sourceImage || preparingImage || sendingImage;
+  elements.sendImageButton.disabled =
+    !preparedImage || !connected || !hasChannel || preparingImage || sendingImage;
 }
 
 function setConnectionState(state, details = {}) {
@@ -128,6 +314,7 @@ async function getAdapter() {
   if (!adapter) {
     adapter = new module.MeshCoreSerialAdapter({
       onMessage: handleIncomingMessage,
+      onChannelData: handleIncomingChannelData,
       onStateChange: setConnectionState,
       onError: (error) => addActivity(`Erro de recepção: ${formatConnectionError(error)}`),
     });
@@ -148,12 +335,22 @@ async function connect() {
     addActivity(`Conectado ao dispositivo ${details.deviceName}.`);
     await refreshFirmwareName(meshCoreAdapter);
     await refreshChannels();
+    await drainPendingMessages(meshCoreAdapter);
   } catch (error) {
     const message = formatConnectionError(error);
     elements.messageStatus.textContent = message;
     addActivity(`Falha de conexão: ${message}`);
   } finally {
     updateControls();
+  }
+}
+
+async function drainPendingMessages(meshCoreAdapter) {
+  try {
+    await meshCoreAdapter.readMessages();
+  } catch (error) {
+    const message = formatConnectionError(error);
+    addActivity(`Falha ao ler a fila inicial: ${message}`);
   }
 }
 
@@ -178,6 +375,146 @@ async function refreshFirmwareName(meshCoreAdapter) {
   } finally {
     updateControls();
   }
+}
+
+async function handleImageSelected() {
+  const file = elements.imageInput.files?.[0];
+  if (!file) {
+    sourceImage = null;
+    invalidatePreparedImage();
+    elements.imagePreview.hidden = true;
+    setImageStatus("Escolha uma imagem para preparar a transmissão.");
+    return;
+  }
+
+  try {
+    setImageStatus("Lendo a imagem…");
+    sourceImage = await loadSourceImage(file);
+    drawPixels(elements.imagePreview, sourceImage.pixels);
+    invalidatePreparedImage();
+    setImageStatus(
+      `Imagem carregada (${sourceImage.width}x${sourceImage.height}). Configure o codec e prepare a transmissão.`,
+    );
+  } catch (error) {
+    sourceImage = null;
+    invalidatePreparedImage();
+    elements.imagePreview.hidden = true;
+    setImageStatus(error.message);
+  }
+}
+
+async function prepareImage(event) {
+  event.preventDefault();
+  if (!sourceImage) {
+    setImageStatus("Escolha uma imagem antes de preparar.");
+    return;
+  }
+
+  preparingImage = true;
+  preparedImage = null;
+  resetEstimate();
+  updateControls();
+  try {
+    const request = imageRequest();
+    setImageStatus("Preparando a imagem com o codec Python…");
+    const result = await prepareTransmission(request, handleRuntimeStatus);
+    preparedImage = result;
+    displayEstimate(result);
+    setImageStatus(
+      `Estimativa pronta: ${result.packet_count} mensagem(ns) MM1. Revise e clique em Enviar imagem.`,
+    );
+  } catch (error) {
+    setImageStatus(`Falha ao preparar a imagem: ${formatConnectionError(error)}`);
+  } finally {
+    preparingImage = false;
+    updateControls();
+  }
+}
+
+async function sendImage() {
+  const channel = selectedChannel();
+  const channelIdx = selectedChannelIndex();
+  if (
+    !preparedImage
+    || !channel
+    || channelIdx === null
+    || !adapter
+    || !adapter.isConnected
+  ) {
+    setImageStatus("Prepare a imagem, conecte o Companion e selecione um canal.");
+    return;
+  }
+
+  sendingImage = true;
+  updateControls();
+  try {
+    await adapter.sendBinaryPackets(channelIdx, preparedImage.packets, {
+      onProgress: ({ sent, total }) => {
+        setImageProgress(sent, total);
+        setImageStatus(`Enviando imagem: ${sent}/${total} mensagem(ns) MM1…`);
+      },
+    });
+    setImageStatus(
+      `Imagem enviada: ${preparedImage.packet_count} mensagem(ns) no canal ${channel.name} (índice ${channelIdx}).`,
+    );
+    addActivity(`Imagem enviada no canal ${channel.name} (índice ${channelIdx}).`);
+  } catch (error) {
+    const message = formatConnectionError(error);
+    setImageStatus(`Falha no envio da imagem: ${message}`);
+    addActivity(`Falha no envio da imagem: ${message}`);
+  } finally {
+    sendingImage = false;
+    updateControls();
+  }
+}
+
+function handleIncomingChannelData(message) {
+  const channelIdx = normalizeChannelIndex(message.channelIdx);
+  const dataType = Number(message.dataType);
+  if (dataType !== MESHCORE_DATA_TYPE_DEV) {
+    return;
+  }
+  if (channelIdx === null) {
+    addActivity("Dados binários recebidos com índice de canal inválido.");
+    return;
+  }
+
+  elements.receivedImageStatus.textContent =
+    `Pacote binário recebido no canal ${channelIdx}; validando ${message.data?.length || 0} bytes…`;
+  addActivity(
+    `Pacote binário recebido no canal ${channelIdx} (${message.data?.length || 0} bytes).`,
+  );
+
+  incomingImageQueue = incomingImageQueue
+    .then(async () => {
+      const rawPacket = Array.from(message.data);
+      const inspection = await inspectPacket(rawPacket, handleRuntimeStatus);
+      const key = `${channelIdx}:${inspection.image_id}`;
+      const session = incomingImageSessions.get(key) || {
+        channelIdx,
+        packets: [],
+        total: inspection.total_fragments,
+      };
+      session.packets.push(rawPacket);
+      incomingImageSessions.set(key, session);
+      const result = await decodePackets(session.packets, handleRuntimeStatus);
+      elements.receivedImageStatus.textContent =
+        `Recebendo imagem: ${result.received_fragments}/${inspection.total_fragments} mensagem(ns).`;
+
+      if (result.complete) {
+        drawPixels(elements.receivedImageCanvas, result.pixels);
+        elements.receivedImageStatus.textContent =
+          `Imagem recebida e reconstruída (${result.metadata.width}x${result.metadata.height}).`;
+        addActivity(`Imagem recebida no canal ${channelIdx}.`);
+        incomingImageSessions.delete(key);
+      }
+    })
+    .catch((error) => {
+      const messageText = formatConnectionError(error);
+      elements.receivedImageStatus.textContent =
+        `Pacote de imagem inválido: ${messageText}`;
+      addActivity(`Falha ao receber imagem: ${messageText}`);
+    });
 }
 
 async function disconnect() {
@@ -233,8 +570,9 @@ async function refreshChannels() {
 async function sendMessage(event) {
   event.preventDefault();
   const channel = selectedChannel();
+  const channelIdx = selectedChannelIndex();
   const text = elements.messageInput.value.trim();
-  if (!channel || !text || !adapter) {
+  if (!channel || channelIdx === null || !text || !adapter) {
     elements.messageStatus.textContent = "Selecione um canal e digite uma mensagem.";
     return;
   }
@@ -242,7 +580,7 @@ async function sendMessage(event) {
   elements.sendButton.disabled = true;
   elements.messageStatus.textContent = "Enviando mensagem…";
   try {
-    await adapter.sendText(channel.channelIdx, text);
+    await adapter.sendText(channelIdx, text);
     elements.messageInput.value = "";
     elements.messageStatus.textContent = "Mensagem enviada pelo Companion.";
     addActivity(`Mensagem enviada no canal ${channel.name}.`);
@@ -319,10 +657,26 @@ elements.disconnectButton.addEventListener("click", () => void disconnect());
 elements.userNameForm.addEventListener("submit", (event) => void saveUserName(event));
 elements.userNameInput.addEventListener("input", () => updateControls());
 elements.refreshChannelsButton.addEventListener("click", () => void refreshChannels());
+elements.imageForm.addEventListener("submit", (event) => void prepareImage(event));
+elements.imageInput.addEventListener("change", () => void handleImageSelected());
+elements.imageCodec.addEventListener("change", () => {
+  updateImageParameterControls();
+  invalidatePreparedImage();
+});
+[
+  elements.imageWidth,
+  elements.imageHeight,
+  elements.imageLevels,
+  elements.imagePayload,
+  elements.imageTransmissionMode,
+].forEach((element) => {
+  element.addEventListener("change", () => invalidatePreparedImage());
+});
+elements.sendImageButton.addEventListener("click", () => void sendImage());
 elements.channelSelect.addEventListener("change", () => {
   const channel = selectedChannel();
   elements.messageStatus.textContent = channel
-    ? `Canal selecionado: ${channel.name} (índice ${channel.channelIdx}).`
+    ? `Canal selecionado: ${channel.name} (índice ${selectedChannelIndex()}).`
     : "Selecione um canal para habilitar o envio.";
   updateControls();
 });
@@ -336,4 +690,6 @@ window.addEventListener("beforeunload", () => {
 });
 
 setSupportState();
+updateImageParameterControls();
+resetEstimate();
 setConnectionState({ status: "disconnected" });

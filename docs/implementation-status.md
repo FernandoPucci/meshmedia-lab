@@ -69,7 +69,7 @@ que a capacidade existe.
 | Harness RS-only | Issue #24 | Isolado, sem MM1 v1 | Implementado | `benchmarks/issue24/strategies.py`, sem `Packet` ou CRC |
 | Metricas de mensagens e conclusao | Issue #24 | Especificado | Implementado | `benchmarks/issue24/runner.py`, JSON/CSV e testes |
 | Comparacao visual Issue #24 | Issue #24 | Especificado | Implementado | `benchmarks/issue24/viewer.py`, viewer local com nearest-neighbor |
-| WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/texto definida | Parcial | `web/` PoC `0.1.0` com página estática, leitura/gravação do nome via `SELF_INFO`/`SET_ADVERT_NAME`, detecção Web Serial, conexão Companion USB, fila de operações seriais, canais, mensagens de texto e execução por terminal/Docker Compose; sem hardware validado, codec browser, MM1 ou transporte binário |
+| WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/texto/imagem definida | Parcial | `web/` PoC `0.1.0` com Pyodide (`web/src/pyodide-codec.js`), codec/protocolo Python, preparação/estimativa MM1, dados binários de canal, referência numérica do canal selecionado, reassemblagem/decodificação, `SELF_INFO`/`SET_ADVERT_NAME`, Web Serial, canais e Docker Compose; sem hardware validado, FEC ou retransmissão |
 
 ## Comportamento atual
 
@@ -268,8 +268,8 @@ e confirmou o carregamento do módulo ESM externo; o modo headless não possui
 uma porta USB/serial real para validar a conexão.
 
 Ainda não há evidência de conexão Web Serial, seleção de canal ou entrega por
-rádio com duas placas MeshCore reais. A PoC não valida codec, Pyodide, MM1, FEC,
-`GRP_DATA` ou transmissão binária.
+rádio com duas placas MeshCore reais. A PoC de imagem não valida FEC,
+retransmissão ou comportamento de rádio.
 
 ## Verificação do ajuste USB/serial (2026-12-04)
 
@@ -286,22 +286,50 @@ cd web
 npm test
 node --check src/app.js
 node --check src/meshcore-adapter.js
+node --check src/channel-reference.js
+node --check src/pyodide-codec.js
 node --check src/device-name.js
 node --check src/serial-operation-queue.js
 node --check src/support.js
 ```
 
-Resultado: 10 testes JavaScript passaram e os cinco módulos passaram na
+Resultado: 13 testes JavaScript passaram e os sete módulos passaram na
 verificação de sintaxe. O teste continua sendo de código/mocks locais; ainda não
 há validação com porta USB física, duas placas, rádio, MM1 ou transporte
 binário. Um smoke test em Chrome headless carregou `web/index.html` servido em
 `localhost` e confirmou os elementos de nome do firmware; o ambiente headless
 não fornece uma porta USB/serial física.
 
+## Verificação da preparação e transporte inicial de imagens (2026-12-04)
+
+A WebApp foi validada em Chrome headless com Pyodide `0.27.2`, carregando os
+módulos Python existentes de codec e protocolo. Uma fixture grayscale `2x2`
+produziu `2` bytes codificados, um pacote MM1 de `23` bytes e metadata v1
+esperada. O build Docker também serviu `index.html` e
+`src/meshmedia_lab/media.py`.
+
+O teste não substitui o ensaio com duas placas: ainda falta comprovar envio e
+recepção de `GRP_DATA`/`sendChannelData()` em hardware real, perdas, limites de
+rádio e reconstrução ponta a ponta.
+
+## Verificação da referência de canal e leitura de datagramas (2026-12-04)
+
+A interface resolve o índice numérico do valor atual do seletor no momento de
+cada envio, tanto para texto quanto para imagem. O adaptador valida e
+normaliza esse índice antes de chamar o Companion. No receptor, `channelData`
+é separado do painel textual, encaminhado para a fila de reassemblagem e
+registrado com índice de canal e tamanho em bytes. A WebApp também drena a fila
+uma vez após o handshake, além de responder a `MsgWaiting`.
+
+Os testes locais cobrem valores de seletor numéricos, canal zero, referências
+inválidas e resolução de um canal pelo índice. Isso não comprova ainda a
+entrega pelo rádio nem substitui a leitura com duas WebApps conectadas.
+
 ## Versionamento e execução da interface inicial (2026-12-04)
 
 A interface de teste está identificada como `0.1.0` em `web/package.json`.
-`web/Dockerfile` e `web/docker-compose.yml` empacotam somente os assets
-estáticos em Nginx; o container não acessa portas seriais nem adiciona backend.
+`web/Dockerfile` e `web/docker-compose.yml` empacotam os assets estáticos e as
+fontes Python necessárias ao Pyodide em Nginx; o container não acessa portas
+seriais nem adiciona backend.
 As instruções para o servidor HTTP no terminal e para Docker Compose estão em
 `web/README.md` e também resumidas no README da raiz.
