@@ -335,7 +335,11 @@ vez e guardado por `fragment_number`; a reassemblagem e a decodificação só
 ocorrem quando o total de fragmentos únicos informado no pacote estiver
 presente. A interface conserva os metadados do primeiro pacote válido, mostra
 o progresso e registra data/hora dos eventos. Um período de inatividade informa
-os fragmentos faltantes, mas não implementa retransmissão.
+os fragmentos faltantes, mas não implementa retransmissão. Quando há fragmentos
+não consecutivos suficientes para inferir o tamanho do payload, o runtime Python
+existente também gera uma prévia parcial com bytes ausentes preenchidos com
+zero; a UI marca essa imagem como incompleta e não a trata como reconstrução
+válida. Isso é diagnóstico, não transmissão progressiva.
 
 O envio de imagens usa um intervalo operacional de 2 segundos entre pacotes
 MM1 confirmados pelo Companion. A UI acompanha confirmações com contador e

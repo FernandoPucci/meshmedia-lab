@@ -35,6 +35,8 @@ do software ou do protocolo.
 - Adicionado diagnóstico de inatividade com fragmentos faltantes e
   coalescimento das notificações `MsgWaiting` durante a drenagem serial.
 - Mantidos FEC, retransmissão e recuperação de perdas fora desta etapa.
+- Quando possível, a recepção incompleta agora exibe uma prévia local com
+  áreas sem dados preenchidas em preto e estado explicitamente incompleto.
 
 ### WebApp — ajuda contextual dos parâmetros
 
@@ -106,7 +108,8 @@ do software ou do protocolo.
 - Definidas fixtures deterministicas, seeds, matriz de 9.450 execucoes e
   metricas de mensagens enviadas, recebidas e necessarias para conclusao.
 - Implementado o harness local com resultados JSON/JSONL/CSV, graficos SVG,
-  comparacao visual e uso da fixture existente `test-images/cat.jpeg`.
+  comparacao visual e uso da fixture existente
+  `test-images/256x256/cat.jpeg`.
 - Adicionado viewer local com fallback HTTP padrão quando `tkinter` não está
   disponível, incluindo execução de células selecionadas e escala pixelada.
 - Otimizadas operações equivalentes de GF(256) no Reed-Solomon sem alterar

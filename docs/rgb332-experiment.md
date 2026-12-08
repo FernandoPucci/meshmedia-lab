@@ -8,7 +8,7 @@ representacao RGB332 com o codec grayscale packed sem alterar o layout MM1 v1.
 
 - Ambiente: memoria local, UDP localhost experimental e calculo analitico de
   fragmentacao, alem do caminho MM1 local.
-- Imagem: `test-images/cat.jpeg`.
+- Imagem: `test-images/256x256/cat.jpeg`.
 - Resolucoes: `32x32` e `64x64`.
 - RGB332: um byte por pixel, ordem `RRRGGGBB`.
 - Grayscale: codec atual com `16` niveis.
@@ -27,7 +27,7 @@ Comando executado:
 
 ```bash
 PYTHONPATH=src:. python3 benchmarks/rgb332_experiment.py \
-  --image test-images/cat.jpeg \
+  --image test-images/256x256/cat.jpeg \
   --output-dir artifacts/rgb332 \
   --resolution 32x32 \
   --resolution 64x64
@@ -54,7 +54,7 @@ Em outro terminal:
 
 ```bash
 PYTHONPATH=src:. python3 -m apps.local.rgb332_tx \
-  --image test-images/cat.jpeg \
+  --image test-images/256x256/cat.jpeg \
   --host 127.0.0.1 \
   --port 9001 \
   --resolution 32x32 \
@@ -69,7 +69,7 @@ hipotetico MM1 de `16` fragmentos e `1360` bytes.
 
 ### Execucao observada
 
-Execucao local realizada em `2026-11-24` com `test-images/cat.jpeg`,
+Execucao local realizada em `2026-11-24` com `test-images/256x256/cat.jpeg`,
 `image_id=38`, payload de `64` bytes e porta UDP `9001`:
 
 | Processo | Mensagens | Payload | Bytes de datagrama | Overhead local |
@@ -117,7 +117,7 @@ Em outro terminal:
 
 ```bash
 PYTHONPATH=src:. python3 -m apps.local.tx \
-  --image test-images/cat.jpeg \
+  --image test-images/256x256/cat.jpeg \
   --host 127.0.0.1 \
   --port 9003 \
   --resolution 64x64 \

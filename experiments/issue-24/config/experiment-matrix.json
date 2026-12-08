@@ -23,7 +23,7 @@
       "id": "TEST-03",
       "description": "detalhes e padroes da imagem de teste existente",
       "seed": 24003,
-      "source": "test-images/cat.jpeg"
+      "source": "test-images/256x256/cat.jpeg"
     }
   ],
   "resolutions": [

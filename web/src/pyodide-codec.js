@@ -46,7 +46,11 @@ from meshmedia_lab.codec import (
     Rgb332Encoder,
 )
 from meshmedia_lab.protocol import Fragmenter, Packet, Reassembler
-from meshmedia_lab.protocol.descriptor import TransmissionDescriptor
+from meshmedia_lab.protocol.descriptor import (
+    DESCRIPTOR_PREFIX_SIZE,
+    TransmissionDescriptor,
+    expected_encoded_length,
+)
 
 
 def _metadata_dict(metadata):
@@ -62,6 +66,25 @@ def _metadata_dict(metadata):
 
 def _image_dict(pixels):
     return [list(row) for row in pixels]
+
+
+def _decode_image(metadata, encoded_data):
+    if metadata.codec == 1:
+        encoded = EncodedImage(
+            width=metadata.width,
+            height=metadata.height,
+            levels=metadata.levels,
+            data=encoded_data,
+        )
+        return _image_dict(ImageDecoder().decode(encoded))
+    if metadata.codec == 2:
+        encoded = EncodedRgb332Image(
+            width=metadata.width,
+            height=metadata.height,
+            data=encoded_data,
+        )
+        return _image_dict(Rgb332Decoder().decode(encoded))
+    raise ValueError("codec recebido não suportado")
 
 
 def browser_prepare(request_json):
@@ -174,25 +197,87 @@ def browser_decode_packets(packets_json):
         return json.dumps(result)
 
     encoded_data = reassembler.assemble()
-    if metadata.codec == 1:
-        encoded = EncodedImage(
-            width=metadata.width,
-            height=metadata.height,
-            levels=metadata.levels,
-            data=encoded_data,
-        )
-        pixels = ImageDecoder().decode(encoded)
-    elif metadata.codec == 2:
-        encoded = EncodedRgb332Image(
-            width=metadata.width,
-            height=metadata.height,
-            data=encoded_data,
-        )
-        pixels = Rgb332Decoder().decode(encoded)
-    else:
-        raise ValueError("codec recebido não suportado")
+    result["pixels"] = _decode_image(metadata, encoded_data)
+    return json.dumps(result)
 
-    result["pixels"] = _image_dict(pixels)
+
+def browser_decode_partial_packets(packets_json):
+    raw_packets = json.loads(packets_json)
+    packets = {}
+    metadata = None
+    image_id = None
+    total_fragments = None
+    invalid_packets = []
+
+    for raw_packet in raw_packets:
+        try:
+            packet = Packet.from_bytes(bytes(raw_packet))
+            if metadata is None:
+                metadata = packet.metadata
+                image_id = packet.image_id
+                total_fragments = packet.total_fragments
+            if (
+                packet.image_id != image_id
+                or packet.total_fragments != total_fragments
+                or packet.metadata != metadata
+            ):
+                raise ValueError("packet belongs to another image session")
+            packets[packet.fragment_number] = packet
+        except Exception as error:
+            invalid_packets.append(str(error))
+
+    result = {
+        "partial": False,
+        "received_fragments": len(packets),
+        "missing_fragments": (
+            [
+                number
+                for number in range(total_fragments or 0)
+                if number not in packets
+            ]
+            if total_fragments is not None
+            else []
+        ),
+        "invalid_packets": invalid_packets,
+        "metadata": _metadata_dict(metadata) if metadata is not None else None,
+        "pixels": None,
+        "reason": None,
+    }
+    if metadata is None or total_fragments is None:
+        result["reason"] = "nenhum pacote válido disponível"
+        return json.dumps(result)
+
+    full_fragment_lengths = [
+        len(packet.payload)
+        for number, packet in packets.items()
+        if number < total_fragments - 1
+    ]
+    if not full_fragment_lengths:
+        result["reason"] = "não foi possível inferir o tamanho do fragmento"
+        return json.dumps(result)
+
+    fragment_size = max(full_fragment_lengths)
+    encoded_length = expected_encoded_length(metadata)
+    encoded_data = bytearray(encoded_length)
+    inline_descriptor = any(packet.flags & 0x04 for packet in packets.values())
+
+    for number, packet in packets.items():
+        payload = packet.payload
+        if inline_descriptor and number == 0:
+            _, payload = TransmissionDescriptor.from_payload(payload)
+            offset = 0
+        elif inline_descriptor:
+            offset = number * fragment_size - DESCRIPTOR_PREFIX_SIZE
+        else:
+            offset = number * fragment_size
+
+        if offset < 0 or offset >= encoded_length:
+            continue
+        end = min(encoded_length, offset + len(payload))
+        encoded_data[offset:end] = payload[: end - offset]
+
+    result["partial"] = bool(result["missing_fragments"])
+    result["pixels"] = _decode_image(metadata, bytes(encoded_data))
     return json.dumps(result)
 `;
 
@@ -273,6 +358,10 @@ export async function inspectPacket(packet, onStatus) {
 
 export async function decodePackets(packets, onStatus) {
   return callPython("browser_decode_packets", packets, onStatus);
+}
+
+export async function decodePartialPackets(packets, onStatus) {
+  return callPython("browser_decode_partial_packets", packets, onStatus);
 }
 
 export const PYODIDE_VERSION_USED = PYODIDE_VERSION;

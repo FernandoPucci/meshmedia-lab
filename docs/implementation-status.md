@@ -112,8 +112,10 @@ validados uma vez e indexados por `fragment_number`; duplicatas não aumentam a
 contagem. A decodificação só é tentada quando todos os fragmentos únicos estão
 presentes. A interface registra data/hora local no diagnóstico e, após 15
 segundos sem novos pacotes, informa a inatividade e os fragmentos faltantes.
-Isso melhora o diagnóstico de perda, mas não implementa recuperação ou
-retransmissão.
+Quando o tamanho do fragmento pode ser inferido, o runtime usa o codec Python
+existente para gerar uma prévia com bytes ausentes zerados; a tela marca a
+prévia como incompleta. Isso melhora o diagnóstico de perda, mas não implementa
+recuperação, exportação da prévia ou retransmissão.
 
 ## Propostas que ainda nao sao protocolo
 
@@ -359,5 +361,7 @@ git diff --check
 Também foram executados smoke tests em Chrome headless. A página local carregou
 o painel de metadados sem erro de JavaScript, e uma fixture grayscale `128x128`
 foi preparada, inspecionada em `128` fragmentos e reassemblada/decodificada
-com sucesso após a deduplicação. O teste browser não substitui o ensaio com
-duas placas, perdas ou limites de rádio reais.
+com sucesso após a deduplicação. Uma fixture RGB332 `64x64` com os fragmentos
+`4` e `24` removidos gerou uma prévia parcial com `27/29` fragmentos. O teste
+browser não substitui o ensaio com duas placas, perdas ou limites de rádio
+reais.
