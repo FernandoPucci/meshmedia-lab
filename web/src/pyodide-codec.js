@@ -138,6 +138,8 @@ def browser_inspect_packet(packet_json):
             "image_id": packet.image_id,
             "fragment_number": packet.fragment_number,
             "total_fragments": packet.total_fragments,
+            "flags": packet.flags,
+            "payload_length": len(packet.payload),
             "metadata": _metadata_dict(packet.metadata),
         }
     )

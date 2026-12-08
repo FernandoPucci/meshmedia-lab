@@ -8,6 +8,12 @@ import {
   findChannelByIndex,
   normalizeChannelIndex,
 } from "./channel-reference.js";
+import {
+  createIncomingImageSession,
+  getIncomingImagePackets,
+  getMissingIncomingImageFragments,
+  recordIncomingImagePacket,
+} from "./incoming-image-session.js";
 
 const elements = {
   supportBadge: document.querySelector("#support-badge"),
@@ -45,6 +51,21 @@ const elements = {
   imageProgressLabel: document.querySelector("#image-progress-label"),
   receivedImageCanvas: document.querySelector("#received-image-canvas"),
   receivedImageStatus: document.querySelector("#received-image-status"),
+  receivedImageMetadata: document.querySelector("#received-image-metadata"),
+  receivedImageId: document.querySelector("#received-image-id"),
+  receivedImageChannel: document.querySelector("#received-image-channel"),
+  receivedImageCodec: document.querySelector("#received-image-codec"),
+  receivedImageResolution: document.querySelector("#received-image-resolution"),
+  receivedImageLevels: document.querySelector("#received-image-levels"),
+  receivedImageProtocol: document.querySelector("#received-image-protocol"),
+  receivedImageMediaType: document.querySelector("#received-image-media-type"),
+  receivedImageDataType: document.querySelector("#received-image-data-type"),
+  receivedImageFlags: document.querySelector("#received-image-flags"),
+  receivedImagePayload: document.querySelector("#received-image-payload"),
+  receivedImageFragments: document.querySelector("#received-image-fragments"),
+  receivedImageFirstPacket: document.querySelector("#received-image-first-packet"),
+  receivedImageFirstFragment: document.querySelector("#received-image-first-fragment"),
+  receivedImageLastPacket: document.querySelector("#received-image-last-packet"),
   messageForm: document.querySelector("#message-form"),
   messageInput: document.querySelector("#message-input"),
   sendButton: document.querySelector("#send-button"),
@@ -56,6 +77,18 @@ const elements = {
 };
 
 const MESHCORE_DATA_TYPE_DEV = 0xffff;
+const INCOMING_IMAGE_IDLE_TIMEOUT_MS = 15_000;
+const CODEC_LABELS = {
+  1: "Grayscale packed",
+  2: "RGB332",
+};
+const MEDIA_TYPE_LABELS = {
+  1: "Imagem",
+};
+const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short",
+  timeStyle: "medium",
+});
 const support = detectWebSerialSupport();
 let adapter = null;
 let adapterModulePromise = null;
@@ -74,9 +107,24 @@ function setBadge(element, label, variant = "neutral") {
   element.className = `badge badge-${variant}`;
 }
 
-function addActivity(message) {
+function formatDateTime(value) {
+  return DATE_TIME_FORMATTER.format(value);
+}
+
+function formatHex(value, width = 4) {
+  return Number.isInteger(value)
+    ? `0x${value.toString(16).padStart(width, "0")}`
+    : "—";
+}
+
+function addActivity(message, occurredAt = new Date()) {
   const item = document.createElement("li");
-  item.textContent = message;
+  const timestamp = document.createElement("time");
+  timestamp.dateTime = occurredAt.toISOString();
+  timestamp.textContent = formatDateTime(occurredAt);
+  const details = document.createElement("span");
+  details.textContent = message;
+  item.append(timestamp, details);
   elements.activityLog.append(item);
   while (elements.activityLog.children.length > 40) {
     elements.activityLog.firstElementChild.remove();
@@ -108,6 +156,70 @@ function setImageProgress(sent, total) {
   elements.imageProgressBar.max = safeTotal || 1;
   elements.imageProgressBar.value = Math.min(sent, safeTotal);
   elements.imageProgressLabel.textContent = `${sent}/${safeTotal} (${percentage}%)`;
+}
+
+function displayReceivedImageMetadata(session) {
+  const metadata = session.metadata;
+  elements.receivedImageId.textContent = String(session.imageId);
+  elements.receivedImageChannel.textContent = String(session.channelIdx);
+  elements.receivedImageCodec.textContent =
+    CODEC_LABELS[metadata.codec] || `Codec ${formatHex(metadata.codec, 2)}`;
+  elements.receivedImageResolution.textContent =
+    `${metadata.width} × ${metadata.height}`;
+  elements.receivedImageLevels.textContent =
+    metadata.levels === 0 ? "Não aplicável (RGB332)" : String(metadata.levels);
+  elements.receivedImageProtocol.textContent = String(metadata.version);
+  elements.receivedImageMediaType.textContent =
+    MEDIA_TYPE_LABELS[metadata.media_type]
+    || `Tipo ${formatHex(metadata.media_type, 2)}`;
+  elements.receivedImageDataType.textContent = formatHex(session.dataType);
+  elements.receivedImageFlags.textContent = formatHex(session.firstPacket.flags, 2);
+  elements.receivedImagePayload.textContent =
+    `${session.firstPacket.payloadLength} bytes`;
+  elements.receivedImageFragments.textContent =
+    `${session.packets.size}/${session.total}`;
+  elements.receivedImageFirstPacket.textContent =
+    formatDateTime(session.firstReceivedAt);
+  elements.receivedImageFirstFragment.textContent = session.firstFragmentReceivedAt
+    ? formatDateTime(session.firstFragmentReceivedAt)
+    : "Ainda não recebido";
+  elements.receivedImageLastPacket.textContent =
+    formatDateTime(session.lastReceivedAt);
+  elements.receivedImageMetadata.hidden = false;
+}
+
+function updateReceivedImageProgress(session, suffix = "") {
+  displayReceivedImageMetadata(session);
+  const missing = getMissingIncomingImageFragments(session);
+  const missingText = missing.length
+    ? `; faltam ${missing.length} (${missing.slice(0, 8).join(", ")}${missing.length > 8 ? "…" : ""})`
+    : "";
+  elements.receivedImageStatus.textContent =
+    `Recebendo imagem ${session.imageId}: ${session.packets.size}/${session.total} mensagem(ns)${missingText}${suffix}`;
+}
+
+function clearIncomingImageTimeout(session) {
+  if (session.timeoutId !== undefined) {
+    clearTimeout(session.timeoutId);
+    session.timeoutId = undefined;
+  }
+}
+
+function armIncomingImageTimeout(key, session) {
+  clearIncomingImageTimeout(session);
+  session.timeoutId = setTimeout(() => {
+    if (
+      incomingImageSessions.get(key) !== session
+      || session.packets.size >= session.total
+    ) {
+      return;
+    }
+    const missing = getMissingIncomingImageFragments(session);
+    updateReceivedImageProgress(session, " — sem novos pacotes; recepção incompleta.");
+    addActivity(
+      `Recepção da imagem ${session.imageId} inativa; faltam ${missing.length} fragmento(s): ${missing.join(", ")}.`,
+    );
+  }, INCOMING_IMAGE_IDLE_TIMEOUT_MS);
 }
 
 function updateImageParameterControls() {
@@ -479,42 +591,113 @@ function handleIncomingChannelData(message) {
     return;
   }
 
+  const receivedAt = new Date();
+  const byteLength = message.data?.length || 0;
   elements.receivedImageStatus.textContent =
-    `Pacote binário recebido no canal ${channelIdx}; validando ${message.data?.length || 0} bytes…`;
+    `Pacote binário recebido no canal ${channelIdx}; validando ${byteLength} bytes…`;
   addActivity(
-    `Pacote binário recebido no canal ${channelIdx} (${message.data?.length || 0} bytes).`,
+    `Pacote binário recebido no canal ${channelIdx} (${byteLength} bytes).`,
+    receivedAt,
   );
 
   incomingImageQueue = incomingImageQueue
-    .then(async () => {
-      const rawPacket = Array.from(message.data);
-      const inspection = await inspectPacket(rawPacket, handleRuntimeStatus);
-      const key = `${channelIdx}:${inspection.image_id}`;
-      const session = incomingImageSessions.get(key) || {
-        channelIdx,
-        packets: [],
-        total: inspection.total_fragments,
-      };
-      session.packets.push(rawPacket);
-      incomingImageSessions.set(key, session);
-      const result = await decodePackets(session.packets, handleRuntimeStatus);
-      elements.receivedImageStatus.textContent =
-        `Recebendo imagem: ${result.received_fragments}/${inspection.total_fragments} mensagem(ns).`;
-
-      if (result.complete) {
-        drawPixels(elements.receivedImageCanvas, result.pixels);
-        elements.receivedImageStatus.textContent =
-          `Imagem recebida e reconstruída (${result.metadata.width}x${result.metadata.height}).`;
-        addActivity(`Imagem recebida no canal ${channelIdx}.`);
-        incomingImageSessions.delete(key);
-      }
-    })
+    .then(() => processIncomingChannelData({
+      channelIdx,
+      dataType,
+      pathLen: message.pathLen,
+      snr: message.snr,
+      data: message.data,
+      receivedAt,
+    }))
     .catch((error) => {
       const messageText = formatConnectionError(error);
       elements.receivedImageStatus.textContent =
         `Pacote de imagem inválido: ${messageText}`;
-      addActivity(`Falha ao receber imagem: ${messageText}`);
+      addActivity(`Falha ao receber imagem: ${messageText}`, receivedAt);
     });
+}
+
+async function processIncomingChannelData({
+  channelIdx,
+  dataType,
+  pathLen,
+  snr,
+  data,
+  receivedAt,
+}) {
+  if (!data || typeof data.length !== "number") {
+    throw new Error("O Companion retornou um pacote binário sem dados.");
+  }
+
+  const rawPacket = Array.from(data);
+  const inspection = await inspectPacket(rawPacket, handleIncomingRuntimeStatus);
+  const key = `${channelIdx}:${inspection.image_id}`;
+  let session = incomingImageSessions.get(key);
+
+  if (!session) {
+    session = createIncomingImageSession({
+      channelIdx,
+      inspection,
+      receivedAt,
+      dataType,
+      pathLen,
+      snr,
+    });
+    incomingImageSessions.set(key, session);
+    addActivity(
+      `Metadados da imagem ${session.imageId} recebidos: `
+      + `${session.metadata.width}x${session.metadata.height}, `
+      + `${CODEC_LABELS[session.metadata.codec] || "codec desconhecido"}, `
+      + `${session.total} fragmento(s).`,
+      receivedAt,
+    );
+  }
+
+  const progress = recordIncomingImagePacket(session, {
+    rawPacket,
+    inspection,
+    receivedAt,
+  });
+  updateReceivedImageProgress(
+    session,
+    progress.duplicate ? " — fragmento duplicado ignorado." : "",
+  );
+  armIncomingImageTimeout(key, session);
+
+  if (!progress.complete) {
+    return;
+  }
+
+  const result = await decodePackets(
+    getIncomingImagePackets(session),
+    handleIncomingRuntimeStatus,
+  );
+  if (!result.complete) {
+    const missing = result.missing_fragments || getMissingIncomingImageFragments(session);
+    updateReceivedImageProgress(
+      session,
+      ` — reassemblagem incompleta; faltam ${missing.length} fragmento(s).`,
+    );
+    addActivity(
+      `A imagem ${session.imageId} atingiu a contagem esperada, `
+      + `mas não foi reconstruída; faltam ${missing.join(", ") || "nenhum"} fragmento(s).`,
+      receivedAt,
+    );
+    return;
+  }
+
+  clearIncomingImageTimeout(session);
+  drawPixels(elements.receivedImageCanvas, result.pixels);
+  displayReceivedImageMetadata(session);
+  elements.receivedImageStatus.textContent =
+    `Imagem ${session.imageId} recebida e reconstruída `
+    + `(${result.metadata.width}x${result.metadata.height}).`;
+  addActivity(`Imagem ${session.imageId} recebida no canal ${channelIdx}.`, receivedAt);
+  incomingImageSessions.delete(key);
+}
+
+function handleIncomingRuntimeStatus(message) {
+  elements.receivedImageStatus.textContent = message;
 }
 
 async function disconnect() {

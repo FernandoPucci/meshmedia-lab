@@ -24,6 +24,18 @@ do software ou do protocolo.
 - Adicionado intervalo operacional de 2 segundos entre pacotes enviados e
   contador/barra de progresso de confirmações do Companion.
 
+### WebApp — diagnóstico e recepção de imagens
+
+- Adicionado painel persistente com metadados recebidos no primeiro pacote
+  válido, identificador, codec, resolução, versão, tipo de mídia, flags,
+  payload e horários locais da recepção.
+- O receptor passou a validar e deduplicar cada fragmento uma vez e somente
+  reassemblar/decodificar quando todos os fragmentos únicos estiverem
+  presentes.
+- Adicionado diagnóstico de inatividade com fragmentos faltantes e
+  coalescimento das notificações `MsgWaiting` durante a drenagem serial.
+- Mantidos FEC, retransmissão e recuperação de perdas fora desta etapa.
+
 ### Documentação por área
 
 - Adicionado `src/meshmedia_lab/codec/README.md` com o contrato dos codecs,

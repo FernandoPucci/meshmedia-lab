@@ -12,7 +12,7 @@ mas esta matriz e a referencia para distinguir proposta, plano e implementacao.
 | Versao do protocolo binario | `1` |
 | Revisao do SDD | `0.9.2-draft` |
 | Conformidade | Parcial |
-| Ultima revisao | 2026-12-04 |
+| Ultima revisao | 2026-12-08 |
 
 As versoes do software estao declaradas em `pyproject.toml` e
 `src/meshmedia_lab/__init__.py`. A versao do protocolo e declarada por
@@ -69,7 +69,7 @@ que a capacidade existe.
 | Harness RS-only | Issue #24 | Isolado, sem MM1 v1 | Implementado | `benchmarks/issue24/strategies.py`, sem `Packet` ou CRC |
 | Metricas de mensagens e conclusao | Issue #24 | Especificado | Implementado | `benchmarks/issue24/runner.py`, JSON/CSV e testes |
 | Comparacao visual Issue #24 | Issue #24 | Especificado | Implementado | `benchmarks/issue24/viewer.py`, viewer local com nearest-neighbor |
-| WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/texto/imagem definida | Parcial | `web/` PoC `0.1.0` com Pyodide (`web/src/pyodide-codec.js`), codec/protocolo Python, preparação/estimativa MM1, dados binários de canal, referência numérica do canal selecionado, reassemblagem/decodificação, `SELF_INFO`/`SET_ADVERT_NAME`, Web Serial, canais e Docker Compose; sem hardware validado, FEC ou retransmissão |
+| WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/texto/imagem definida | Parcial | `web/` PoC `0.1.0` com Pyodide (`web/src/pyodide-codec.js`), codec/protocolo Python, preparação/estimativa MM1, dados binários de canal, metadados da primeira mensagem, diagnóstico com data/hora, sessão/deduplicação (`web/src/incoming-image-session.js`) e reassemblagem após todos os fragmentos, referência numérica do canal selecionado, `SELF_INFO`/`SET_ADVERT_NAME`, Web Serial, canais e Docker Compose; sem hardware validado, FEC ou retransmissão |
 
 ## Comportamento atual
 
@@ -105,6 +105,15 @@ simbolo; o corpo do descritor permanece sem campos FEC. Testes fixam os bytes
 legados, o CRC, o descritor e a extensao FEC. A PR #43 integrou o descritor ao
 master; as Issues #17, #18 e #5 foram encerradas apos a revisao das evidencias
 do merge.
+
+Na WebApp, o primeiro pacote MM1 válido abre uma sessão de recepção e seus
+metadados ficam visíveis no painel de imagem. Os pacotes seguintes são
+validados uma vez e indexados por `fragment_number`; duplicatas não aumentam a
+contagem. A decodificação só é tentada quando todos os fragmentos únicos estão
+presentes. A interface registra data/hora local no diagnóstico e, após 15
+segundos sem novos pacotes, informa a inatividade e os fragmentos faltantes.
+Isso melhora o diagnóstico de perda, mas não implementa recuperação ou
+retransmissão.
 
 ## Propostas que ainda nao sao protocolo
 
@@ -333,3 +342,22 @@ fontes Python necessárias ao Pyodide em Nginx; o container não acessa portas
 seriais nem adiciona backend.
 As instruções para o servidor HTTP no terminal e para Docker Compose estão em
 `web/README.md` e também resumidas no README da raiz.
+
+## Verificação do diagnóstico e da recepção de imagens (2026-12-08)
+
+A correção foi validada sem alterar o codec Python ou o wire format MM1 v1:
+
+```bash
+cd web
+npm test
+cd ..
+for file in web/src/*.js; do node --check "$file"; done
+PYTHONPATH=src:. python3 -m unittest discover -s tests -p 'test_*.py'
+git diff --check
+```
+
+Também foram executados smoke tests em Chrome headless. A página local carregou
+o painel de metadados sem erro de JavaScript, e uma fixture grayscale `128x128`
+foi preparada, inspecionada em `128` fragmentos e reassemblada/decodificada
+com sucesso após a deduplicação. O teste browser não substitui o ensaio com
+duas placas, perdas ou limites de rádio reais.

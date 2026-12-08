@@ -42,14 +42,22 @@ aparece no título destacado da página.
    seletor no momento do clique; preparar a imagem antes de escolher o canal
    não fixa nem troca o destino.
 5. A estação receptora lê `channelData`, valida CRC, reassembla os fragmentos e
-   mostra a imagem reconstruída.
+   mostra a imagem reconstruída. O painel de recepção conserva os metadados do
+   primeiro pacote válido (identificador, codec, resolução, versão, tipo de
+   mídia, flags, payload e total de fragmentos), além das datas/horas do
+   primeiro pacote, do fragmento zero e do último pacote observado.
 
 O payload binário não aparece no painel de “Última mensagem recebida”, pois não
 é uma mensagem de texto. A recepção ocorre automaticamente após
 `MsgWaiting`; o botão **Verificar mensagens e bytes** também força a leitura da
 fila do Companion. A WebApp também drena essa fila uma vez ao conectar, para
 não perder datagramas que chegaram antes do handshake. A atividade registra o
-índice do canal e o tamanho de cada datagrama recebido.
+índice do canal e o tamanho de cada datagrama recebido, sempre com data e hora
+locais. Cada fragmento é validado e deduplicado antes de ser acumulado; a
+reassemblagem/decodificação só é executada quando todos os fragmentos únicos
+estão disponíveis. Se não houver novos fragmentos por 15 segundos, a tela
+informa a recepção incompleta e lista os fragmentos faltantes. Isso é
+diagnóstico local, não retransmissão.
 
 O payload MM1 é limitado a `144` bytes para manter o pacote completo dentro do
 limite de `165` bytes de dados de canal MeshCore. O transporte usa

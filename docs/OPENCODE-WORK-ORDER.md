@@ -249,6 +249,14 @@ módulos existentes de codec.
 - A interface deve deixar visíveis o estado da porta USB/serial, o canal
   selecionado, a estimativa/progresso da imagem e o resultado confirmado pelo
   Companion. Texto comum e dados binários MM1 devem usar operações distintas.
+- A recepção de imagens deve exibir, a partir do primeiro pacote válido, os
+  metadados MM1 recebidos (identificador, codec, dimensões, níveis, versão,
+  tipo de mídia e total de fragmentos) e usar data/hora nos eventos do
+  diagnóstico local.
+- O receptor deve validar cada fragmento uma vez, deduplicar por número de
+  fragmento e somente reassemblar/decodificar quando todos os fragmentos
+  únicos estiverem presentes. Inatividade deve gerar diagnóstico de fragmentos
+  faltantes, sem prometer retransmissão.
 - O envio inicial de imagem deve aguardar 2 segundos entre pacotes MM1 e
   mostrar `enviadas/total` com barra percentual. O intervalo é operacional e
   não altera o wire format.
