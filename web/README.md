@@ -47,6 +47,11 @@ aparece no título destacado da página.
    mídia, flags, payload e total de fragmentos), além das datas/horas do
    primeiro pacote, do fragmento zero e do último pacote observado.
 
+Os nomes dos parâmetros de envio e dos campos de recepção possuem tooltips
+nativos do navegador: passe o mouse sobre o termo para consultar o significado
+de codec, dimensões, níveis, payload MM1, modos de transmissão e metadados
+recebidos.
+
 O payload binário não aparece no painel de “Última mensagem recebida”, pois não
 é uma mensagem de texto. A recepção ocorre automaticamente após
 `MsgWaiting`; o botão **Verificar mensagens e bytes** também força a leitura da

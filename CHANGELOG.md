@@ -36,6 +36,12 @@ do software ou do protocolo.
   coalescimento das notificações `MsgWaiting` durante a drenagem serial.
 - Mantidos FEC, retransmissão e recuperação de perdas fora desta etapa.
 
+### WebApp — ajuda contextual dos parâmetros
+
+- Adicionados tooltips nativos e indicação visual de ajuda nos parâmetros de
+  envio e nos metadados da recepção, explicando codec, dimensões, níveis,
+  payload/MM1, transmissão e fragmentação.
+
 ### Documentação por área
 
 - Adicionado `src/meshmedia_lab/codec/README.md` com o contrato dos codecs,

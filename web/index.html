@@ -124,29 +124,75 @@
         </div>
 
         <form id="image-form">
-          <label class="field-label" for="image-input">Imagem de origem</label>
-          <input id="image-input" class="field" type="file" accept="image/*">
+          <label
+            class="field-label tooltip-label"
+            for="image-input"
+            title="Imagem local usada para preparar a representação MM1. O arquivo é processado somente neste navegador."
+          >Imagem de origem</label>
+          <input
+            id="image-input"
+            class="field"
+            type="file"
+            accept="image/*"
+            title="Escolha uma imagem local. Ela não é enviada para o GitHub Pages."
+          >
           <canvas id="image-preview" class="image-canvas" hidden></canvas>
 
           <div class="image-settings">
             <label class="field-group">
-              <span class="field-label">Codec</span>
-              <select id="image-codec" class="field">
+                <span
+                  class="field-label tooltip-label"
+                  title="Codec é o método que transforma pixels em bytes para transmissão e reconstrói a imagem. Grayscale packed usa tons de cinza; RGB332 compacta cada pixel colorido em um byte."
+                >Codec</span>
+                <select
+                  id="image-codec"
+                  class="field"
+                  title="Escolha como os pixels serão representados antes da fragmentação MM1."
+                >
                 <option value="grayscale">Grayscale packed</option>
                 <option value="rgb332">RGB332</option>
               </select>
             </label>
             <label class="field-group">
-              <span class="field-label">Largura</span>
-              <input id="image-width" class="field" type="number" min="1" max="128" value="32">
+                <span
+                  class="field-label tooltip-label"
+                  title="Largura final da imagem, em pixels. Grayscale aceita de 1 a 128; RGB332 aceita de 1 a 64."
+                >Largura</span>
+                <input
+                  id="image-width"
+                  class="field"
+                  type="number"
+                  min="1"
+                  max="128"
+                  value="32"
+                  title="Largura final da imagem em pixels."
+                >
             </label>
             <label class="field-group">
-              <span class="field-label">Altura</span>
-              <input id="image-height" class="field" type="number" min="1" max="128" value="32">
+                <span
+                  class="field-label tooltip-label"
+                  title="Altura final da imagem, em pixels. Grayscale aceita de 1 a 128; RGB332 aceita de 1 a 64."
+                >Altura</span>
+                <input
+                  id="image-height"
+                  class="field"
+                  type="number"
+                  min="1"
+                  max="128"
+                  value="32"
+                  title="Altura final da imagem em pixels."
+                >
             </label>
             <label class="field-group">
-              <span class="field-label">Níveis</span>
-              <select id="image-levels" class="field">
+                <span
+                  class="field-label tooltip-label"
+                  title="Quantidade de tons de cinza disponíveis. Mais níveis preservam mais gradações e usam mais bits por pixel. Este parâmetro não se aplica ao RGB332."
+                >Níveis</span>
+                <select
+                  id="image-levels"
+                  class="field"
+                  title="Quantidade de tons de cinza; não se aplica ao RGB332."
+                >
                 <option value="2">2</option>
                 <option value="4">4</option>
                 <option value="8">8</option>
@@ -155,8 +201,15 @@
               </select>
             </label>
             <label class="field-group">
-              <span class="field-label">Payload MM1</span>
-              <select id="image-payload" class="field">
+                <span
+                  class="field-label tooltip-label"
+                  title="MM1 significa MeshMedia v1, o protocolo experimental que leva a mídia em fragmentos com metadados e CRC. Payload é a quantidade máxima de bytes úteis em cada pacote MM1; cabeçalho e CRC ficam fora desse valor."
+                >Payload MM1</span>
+                <select
+                  id="image-payload"
+                  class="field"
+                  title="Bytes úteis por pacote MM1. A WebApp limita o valor a 144 para respeitar o limite de 165 bytes do MeshCore."
+                >
                 <option value="20">20 bytes</option>
                 <option value="40">40 bytes</option>
                 <option value="60">60 bytes</option>
@@ -168,8 +221,15 @@
               </select>
             </label>
             <label class="field-group">
-              <span class="field-label">Transmissão</span>
-              <select id="image-transmission-mode" class="field">
+                <span
+                  class="field-label tooltip-label"
+                  title="Legacy envia os dados diretamente. Descriptor inclui um descritor inline opcional no primeiro fragmento, repetindo parâmetros e comprimento para o receptor."
+                >Transmissão</span>
+                <select
+                  id="image-transmission-mode"
+                  class="field"
+                  title="Escolha entre o caminho legado e o Transmission Descriptor inline. O modo Descriptor exige um receptor compatível."
+                >
                 <option value="legacy" selected>Legacy</option>
                 <option value="descriptor">Descriptor</option>
               </select>
@@ -177,10 +237,22 @@
           </div>
 
           <div class="button-row">
-            <button id="prepare-image-button" class="button button-secondary" type="submit" disabled>
+            <button
+              id="prepare-image-button"
+              class="button button-secondary"
+              type="submit"
+              title="Executa o codec Python no navegador, fragmenta os bytes no MM1 e calcula a estimativa."
+              disabled
+            >
               Preparar e estimar
             </button>
-            <button id="send-image-button" class="button button-primary" type="button" disabled>
+            <button
+              id="send-image-button"
+              class="button button-primary"
+              type="button"
+              title="Envia os pacotes MM1 confirmados pelo Companion para o canal selecionado."
+              disabled
+            >
               Enviar imagem
             </button>
           </div>
@@ -196,84 +268,87 @@
 
         <dl class="facts image-estimate">
           <div>
-            <dt>Bytes codificados</dt>
+            <dt title="Quantidade de bytes produzidos pelo codec antes de adicionar o envelope de cada pacote MM1.">Bytes codificados</dt>
             <dd id="image-encoded-bytes">—</dd>
           </div>
           <div>
-            <dt>Mensagens estimadas</dt>
+            <dt title="Quantidade de fragmentos MM1 calculada para o payload escolhido.">Mensagens estimadas</dt>
             <dd id="image-message-count">—</dd>
           </div>
           <div>
-            <dt>Bytes MM1 totais</dt>
+            <dt title="Soma dos bytes de todos os pacotes MM1, incluindo cabeçalho e CRC.">Bytes MM1 totais</dt>
             <dd id="image-packet-bytes">—</dd>
           </div>
           <div>
-            <dt>Identificador</dt>
+            <dt title="Identificador de 16 bits usado para associar os fragmentos à mesma imagem.">Identificador</dt>
             <dd id="image-id-display">—</dd>
           </div>
         </dl>
 
         <div class="received-panel image-received-panel">
-          <p class="field-label">Imagem recebida</p>
+          <p
+            class="field-label tooltip-label"
+            title="A imagem só é exibida depois que todos os fragmentos MM1 únicos são validados e reassemblados."
+          >Imagem recebida</p>
           <canvas id="received-image-canvas" class="image-canvas" hidden></canvas>
           <p id="received-image-status" class="hint">
             Nenhuma imagem MM1 recebida.
           </p>
           <dl id="received-image-metadata" class="facts received-image-metadata" hidden>
             <div>
-              <dt>Identificador</dt>
+              <dt title="Identificador de 16 bits recebido no cabeçalho MM1 e usado para agrupar os fragmentos da imagem.">Identificador</dt>
               <dd id="received-image-id">—</dd>
             </div>
             <div>
-              <dt>Canal</dt>
+              <dt title="Índice numérico do canal MeshCore pelo qual o datagrama binário foi recebido.">Canal</dt>
               <dd id="received-image-channel">—</dd>
             </div>
             <div>
-              <dt>Codec</dt>
+              <dt title="Codec informado pelo pacote MM1. Ele determina como os bytes codificados devem virar pixels.">Codec</dt>
               <dd id="received-image-codec">—</dd>
             </div>
             <div>
-              <dt>Resolução</dt>
+              <dt title="Largura e altura informadas pelo transmissor, em pixels.">Resolução</dt>
               <dd id="received-image-resolution">—</dd>
             </div>
             <div>
-              <dt>Níveis</dt>
+              <dt title="Quantidade de tons de cinza informada pelo transmissor. Zero indica que o campo não se aplica ao RGB332.">Níveis</dt>
               <dd id="received-image-levels">—</dd>
             </div>
             <div>
-              <dt>Versão MM1</dt>
+              <dt title="Versão do envelope binário MeshMedia usada no pacote recebido.">Versão MM1</dt>
               <dd id="received-image-protocol">—</dd>
             </div>
             <div>
-              <dt>Tipo de mídia</dt>
+              <dt title="Tipo de mídia MM1. Nesta WebApp, 0x01 representa uma imagem.">Tipo de mídia</dt>
               <dd id="received-image-media-type">—</dd>
             </div>
             <div>
-              <dt>Tipo de dados</dt>
+              <dt title="Tipo de dados do Companion usado para o datagrama de canal. 0xFFFF é o namespace de desenvolvimento usado pela WebApp.">Tipo de dados</dt>
               <dd id="received-image-data-type">—</dd>
             </div>
             <div>
-              <dt>Flags do primeiro pacote</dt>
+              <dt title="Bits de controle do primeiro pacote recebido, como primeiro/último fragmento e descritor inline.">Flags do primeiro pacote</dt>
               <dd id="received-image-flags">—</dd>
             </div>
             <div>
-              <dt>Payload do primeiro pacote</dt>
+              <dt title="Quantidade de bytes úteis no primeiro pacote MM1 recebido, sem contar cabeçalho e CRC.">Payload do primeiro pacote</dt>
               <dd id="received-image-payload">—</dd>
             </div>
             <div>
-              <dt>Fragmentos</dt>
+              <dt title="Quantidade de fragmentos únicos recebidos em relação ao total anunciado pelo transmissor. Duplicatas não aumentam o contador.">Fragmentos</dt>
               <dd id="received-image-fragments">—</dd>
             </div>
             <div>
-              <dt>Primeiro pacote</dt>
+              <dt title="Data e hora locais em que o primeiro pacote desta imagem foi observado pelo navegador.">Primeiro pacote</dt>
               <dd id="received-image-first-packet">—</dd>
             </div>
             <div>
-              <dt>Fragmento 0</dt>
+              <dt title="Data e hora locais em que o fragmento de número zero foi observado. Pode ser posterior ao primeiro pacote quando os dados chegam fora de ordem.">Fragmento 0</dt>
               <dd id="received-image-first-fragment">—</dd>
             </div>
             <div>
-              <dt>Último pacote</dt>
+              <dt title="Data e hora locais do pacote mais recente observado para esta imagem.">Último pacote</dt>
               <dd id="received-image-last-packet">—</dd>
             </div>
           </dl>

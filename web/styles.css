@@ -276,6 +276,13 @@ dd {
   margin-bottom: 0.4rem;
 }
 
+.tooltip-label,
+.facts dt[title] {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+
 .field {
   width: 100%;
   min-height: 2.7rem;
