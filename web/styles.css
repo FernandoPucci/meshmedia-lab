@@ -276,6 +276,13 @@ dd {
   margin-bottom: 0.4rem;
 }
 
+.tooltip-label,
+.facts dt[title] {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+
 .field {
   width: 100%;
   min-height: 2.7rem;
@@ -353,6 +360,10 @@ dd {
   margin-top: 1.25rem;
 }
 
+.received-image-metadata {
+  margin-top: 1rem;
+}
+
 .received-panel {
   margin-top: 1.25rem;
   padding: 1rem;
@@ -377,6 +388,20 @@ dd {
   overflow: auto;
   color: #40516b;
   font-size: 0.9rem;
+}
+
+.activity-log li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+}
+
+.activity-log time {
+  flex: 0 0 auto;
+  color: #697991;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .privacy-note {

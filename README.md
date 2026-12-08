@@ -218,6 +218,24 @@ docker compose -f web/docker-compose.yml up --build
 Abra <http://localhost:8000/web/> quando usar o servidor Python. O Docker
 continua disponível em <http://localhost:8000/>.
 
+## Exemplo de transmissão de imagem
+
+A captura abaixo mostra a WebApp durante uma transmissão completa entre uma
+estação transmissora e uma estação receptora:
+
+![WebApp transmitindo e reconstruindo uma imagem RGB332](assets/screens/2026-12-08_10-21.png)
+
+No lado do transmissor, a imagem foi configurada com o codec `RGB332`, resolução
+`64x64`, payload MM1 de `144 bytes` e modo `Legacy`. O codec produziu
+`4096 bytes`, que foram divididos em `29` mensagens MM1. A barra `29/29 (100%)`
+indica que o Companion confirmou o envio de todos os fragmentos.
+
+No lado do receptor, os fragmentos foram validados, reassemblados e
+decodificados localmente. A imagem reconstruída aparece junto com os metadados
+recebidos, como identificador, codec, resolução, versão MM1, canal e quantidade
+de fragmentos. Os números exibidos são específicos dessa execução; eles variam
+conforme a imagem, o codec, a resolução e o payload escolhidos.
+
 ## Estrutura
 
 ```text

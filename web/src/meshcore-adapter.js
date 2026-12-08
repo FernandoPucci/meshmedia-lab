@@ -95,18 +95,42 @@ export class MeshCoreSerialAdapter {
     this.connection = null;
     this.channels = [];
     this.operations = new SerialOperationQueue();
+    this.messageDrainPromise = null;
+    this.messageDrainRequested = false;
     this.onMessage = onMessage;
     this.onChannelData = onChannelData;
     this.onStateChange = onStateChange;
     this.onError = onError;
     this.handleDisconnected = () => this.handleConnectionDisconnected();
     this.handleMessageWaiting = () => {
-      void this.readMessages().catch((error) => this.handleOperationError(error));
+      this.requestMessageDrain();
     };
   }
 
   get isConnected() {
     return this.connection !== null;
+  }
+
+  requestMessageDrain() {
+    this.messageDrainRequested = true;
+    if (!this.messageDrainPromise) {
+      this.messageDrainPromise = this.drainRequestedMessages()
+        .catch((error) => this.handleOperationError(error))
+        .finally(() => {
+          this.messageDrainPromise = null;
+          if (this.messageDrainRequested && this.connection) {
+            this.requestMessageDrain();
+          }
+        });
+    }
+    return this.messageDrainPromise;
+  }
+
+  async drainRequestedMessages() {
+    while (this.connection && this.messageDrainRequested) {
+      this.messageDrainRequested = false;
+      await this.readMessages();
+    }
   }
 
   async connect() {
@@ -144,6 +168,7 @@ export class MeshCoreSerialAdapter {
       this.connection = null;
       this.channels = [];
       this.operations = new SerialOperationQueue();
+      this.messageDrainRequested = false;
       this.emitState("error", { error });
       throw error;
     }
@@ -159,6 +184,7 @@ export class MeshCoreSerialAdapter {
     this.connection = null;
     this.channels = [];
     this.operations = new SerialOperationQueue();
+    this.messageDrainRequested = false;
     connection.off("disconnected", this.handleDisconnected);
     connection.off(Constants.PushCodes.MsgWaiting, this.handleMessageWaiting);
     try {
@@ -388,6 +414,7 @@ export class MeshCoreSerialAdapter {
     this.connection = null;
     this.channels = [];
     this.operations = new SerialOperationQueue();
+    this.messageDrainRequested = false;
     this.emitState("disconnected");
   }
 

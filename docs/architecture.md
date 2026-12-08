@@ -43,6 +43,7 @@ codec.
 | WebApp PoC serial/texto | `web/` |
 | Fila de operações Web Serial | `web/src/serial-operation-queue.js` |
 | Referência numérica de canal WebApp | `web/src/channel-reference.js` |
+| Sessão de recepção de imagem WebApp | `web/src/incoming-image-session.js` |
 | Runtime browser do codec/MM1 | `web/src/pyodide-codec.js` |
 
 ## Limites
@@ -326,6 +327,15 @@ referência de canal sem alterar o pacote MM1 ou o enquadramento `GRP_DATA`.
 Após o handshake, a WebApp faz uma leitura inicial da fila do Companion e
 continua atendendo `MsgWaiting`. Isso cobre datagramas que chegaram antes da
 conexão da interface, sem transformar `GRP_DATA` em mensagem textual.
+
+As notificações `MsgWaiting` são coalescidas durante uma drenagem: se outra
+notificação chegar enquanto `getWaitingMessages()` estiver em andamento, uma
+nova drenagem é executada ao final. No navegador, cada pacote MM1 é validado uma
+vez e guardado por `fragment_number`; a reassemblagem e a decodificação só
+ocorrem quando o total de fragmentos únicos informado no pacote estiver
+presente. A interface conserva os metadados do primeiro pacote válido, mostra
+o progresso e registra data/hora dos eventos. Um período de inatividade informa
+os fragmentos faltantes, mas não implementa retransmissão.
 
 O envio de imagens usa um intervalo operacional de 2 segundos entre pacotes
 MM1 confirmados pelo Companion. A UI acompanha confirmações com contador e

@@ -1823,7 +1823,18 @@ A interface RX deverá permitir:
    sem depender de configurações ocultas compartilhadas com o TX.
 5. Apresentar a imagem reconstruída na própria página web, com progresso,
    estado da transmissão e diagnóstico de fragmentos ausentes ou inválidos.
-6. Permitir salvar/exportar a imagem reconstruída.
+6. Exibir, a partir do primeiro pacote MM1 válido recebido, o identificador da
+   imagem, codec, versão, tipo de mídia, dimensões, níveis e contagem esperada
+   de fragmentos. Registrar no diagnóstico local a data e hora de cada evento
+   de recepção.
+7. Validar cada pacote recebido uma vez e acumular somente fragmentos únicos.
+   A reassemblagem/decodificação deve ser executada quando a contagem de
+   fragmentos únicos atingir o total informado, não a cada pacote parcial.
+8. Se a transmissão ficar sem novos fragmentos por tempo suficiente para
+   caracterizar inatividade, manter os dados parciais e informar no quadro de
+   recepção quais fragmentos estão faltando. Essa indicação não é
+   retransmissão nem altera o wire format MM1.
+9. Permitir salvar/exportar a imagem reconstruída.
 
 ## 29.3 Arquitetura lógica
 
@@ -1949,6 +1960,12 @@ Depois de conectar, a estação receptora deve drenar uma vez a fila já existen
 do Companion, além de continuar respondendo a `MsgWaiting`. Assim, fragmentos
 recebidos antes da conclusão do handshake não dependem de uma nova notificação
 para iniciar a reassemblagem.
+
+As notificações `MsgWaiting` devem ser coalescidas enquanto uma drenagem estiver
+em andamento. Ao terminar uma drenagem, uma nova solicitação pendente deve ser
+atendida antes de considerar a fila vazia, evitando que várias notificações do
+mesmo lote criem operações seriais redundantes ou deixem a última mensagem
+dependente de outra notificação.
 
 No envio inicial de imagens, o transmissor deve aguardar 2 segundos entre a
 confirmação de um pacote MM1 e o início do próximo. A interface deve exibir o
