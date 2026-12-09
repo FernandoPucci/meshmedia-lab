@@ -428,13 +428,25 @@ let runtimePromise = null;
 
 async function findPythonSourceBase() {
   const candidates = [
-    new URL("./meshmedia_lab/", import.meta.url),
     new URL("../../src/meshmedia_lab/", import.meta.url),
+    new URL("./meshmedia_lab/", import.meta.url),
   ];
 
   for (const candidate of candidates) {
-    const response = await fetch(new URL("media.py", candidate));
-    if (response.ok) {
+    const mediaResponse = await fetch(new URL("media.py", candidate));
+    const descriptorResponse = await fetch(
+      new URL("protocol/descriptor.py", candidate),
+    );
+    const tiledResponse = await fetch(
+      new URL("protocol/tiled.py", candidate),
+    );
+    if (
+      mediaResponse.ok
+      && descriptorResponse.ok
+      && tiledResponse.ok
+      && (await descriptorResponse.text()).includes("COMPRESSION_RLE")
+      && (await tiledResponse.text()).includes("TILE_VERSION = 2")
+    ) {
       return candidate;
     }
   }
