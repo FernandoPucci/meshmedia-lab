@@ -34,8 +34,9 @@ aparece no título destacado da página.
 ## Fluxo de imagem
 
 1. Escolha uma imagem local; a página gera preview sem enviá-la à hospedagem.
-2. A interface inicia com resolução `64x64`, payload `144 bytes (máximo)` e
-   modo `Tiled RLE`. Esses valores podem ser alterados para testes.
+2. A interface inicia com codec `RGB332`, resolução `64x64`, payload
+   `144 bytes (máximo)` e modo `Tiled RLE`. Esses valores podem ser alterados
+   para testes.
 3. Selecione `grayscale` ou `rgb332`, dimensão, níveis, payload e modo
    `legacy`, `descriptor` ou `tiled` (`Tiled RLE`).
 4. No modo tiled, cada tile é comprimido independentemente e vários registros
