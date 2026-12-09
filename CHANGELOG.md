@@ -6,6 +6,37 @@ do software ou do protocolo.
 
 ## [Unreleased]
 
+### Auditoria Issue #60
+
+- Corrigido o encoder RLE para produzir o vetor canônico misto definido pela
+  issue.
+- Ampliados os testes de limites, aleatoriedade, determinismo, geometria RGB e
+  níveis grayscale.
+- Corrigido o fixture do teste RGB `62x64`, que fornecia bytes além do tamanho
+  declarado.
+- Adicionado benchmark standalone com tempos medidos, expansão, imagens
+  completas/parciais e relatório em `docs/issue-60-audit.md`.
+- Confirmado que framing tiled, reassemblagem progressiva e alteração do
+  Transmission Descriptor continuam fora desta etapa.
+
+### Issue #60 — framing tiled progressivo
+
+- Especificada a alternativa A: um pacote MM1 por parte de tile, preservando o
+  cabeçalho MM1 v1 e o CRC existentes.
+- Adicionado descritor tiled v2 com comprimento comprimido, geometria da grade,
+  codec e compressão explícitos.
+- Adicionados fragmentação real, reassembly independente por tile, duplicatas,
+  validação de cobertura, timeout por tile e callbacks de renderização local.
+
+### Issue #60 — registros tiled empacotados
+
+- Evoluído o registro `TL` para v2 com `data_length` explícito.
+- Permitidos múltiplos registros de tiles na mesma mensagem MM1.
+- Alterado o payload tiled padrão para 144 bytes, respeitando o limite
+  conservador de 165 bytes do `GRP_DATA`.
+- Integrado o packetizer tiled real à WebApp, com modo `Tiled RLE`,
+  estimativas de overhead, ocupação e tiles completos.
+
 ### WebApp — transmissão inicial de imagens MM1
 
 - Adicionado upload, preview, seleção de codec, dimensões, níveis, payload e

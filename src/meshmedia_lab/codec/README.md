@@ -51,12 +51,19 @@ pipeline completo.
 
 - [`encoder.py`](encoder.py) e [`decoder.py`](decoder.py): grayscale packed;
 - [`rgb332.py`](rgb332.py): encoder e decoder RGB332;
+- [`rle.py`](rle.py): RLE byte-oriented independente do codec;
+- [`tiles.py`](tiles.py): extração independente de tiles e tiles de borda;
 - [`tests/unit/test_codec.py`](../../../tests/unit/test_codec.py): grayscale;
 - [`tests/unit/test_rgb332.py`](../../../tests/unit/test_rgb332.py): RGB332;
 - [`docs/transmission-profile.md`](../../../docs/transmission-profile.md):
   registro de codecs e parâmetros;
 - [`docs/rgb332-experiment.md`](../../../docs/rgb332-experiment.md): experimento
   visual e contrato RGB332.
+
+RLE é selecionado separadamente do codec de imagem no framing tiled. O
+`TileReassembler` só decodifica um tile depois de receber todas as suas partes e
+validar o tamanho expandido. Consulte
+[`docs/tiled-transmission.md`](../../../docs/tiled-transmission.md).
 
 Não reimplemente os codecs na WebApp. A integração browser-only deverá reutilizar
 esta implementação Python quando o runtime compatível for validado.

@@ -61,6 +61,9 @@ que a capacidade existe.
 | Transmission Descriptor inline | Issue #17 / ADR 0004 | Contrato v1 definido | Implementado e integrado ao master pela PR #43 | `protocol/descriptor.py`, fragmenter/reassembler, TX/RX, `tests/unit/test_descriptor.py`, `tests/integration/test_descriptor_apps.py` |
 | Codec RGB332 | Issue #38 / Fase 7 | Aprovado | Implementado | `src/meshmedia_lab/codec/rgb332.py`, testes unitarios, pipeline e aplicativos locais |
 | Registro RGB332 no MM1 v1 | Issue #38 / Fase 7 | Aprovado sem alterar layout | Implementado | `media.py` (`codec=0x02`, `levels=0`), `packet.py`, testes UDP locais |
+| RLE byte-oriented standalone | Issue #60 | Formato experimental definido | Implementado standalone | `codec/rle.py`, `tests/unit/test_rle_tiles.py`, `docs/issue-60-audit.md` |
+| Extração de tiles 16x16 | Issue #60 | Utilitário experimental | Implementado standalone | `codec/tiles.py`, `tests/unit/test_rle_tiles.py` |
+| Framing/reassembly tiled | Issue #60 | Extensão tiled v2 com registros empacotados especificada em `docs/tiled-transmission.md` | Implementado localmente | `protocol/tiled.py`, testes unitários, integração do pipeline e WebApp |
 | Limite grayscale de 128 x 128 | Ordem de trabalho / Etapa B | Implementado | Implementado | `media.py`, `codec/encoder.py`, `tests/unit/test_codec.py` e `tests/unit/test_protocol.py` |
 | Limite RGB332 de 64 x 64 | Perfil RGB332 / Etapa B | Implementado | Implementado | `codec/rgb332.py`, `tests/unit/test_rgb332.py` e `tests/integration/test_local_apps.py` |
 | Matriz de experimentos | Etapa A / Issue #24 | Executado localmente | Implementado | `experiments/issue-24/reports/final-analysis.md`, 9.450 resultados |
@@ -228,6 +231,18 @@ Toda mudanca que alterar o comportamento deve atualizar, na mesma revisao:
 
 Uma mudanca apenas editorial nao altera a versao do software nem a versao do
 protocolo. Ela deve atualizar a revisao do SDD ou o changelog documental.
+
+## Verificacao do framing tiled da Issue #60
+
+O descritor v2 e os registros `TL` preservam o envelope MM1 v1 e foram
+integrados ao pipeline local. A suite inclui os 149 testes historicos mais onze
+testes tiled novos. O teste local usa mensagens MM1 serializadas em memoria;
+nao ha adaptador ou medicao de hardware MeshCore.
+
+O packetizer tiled atual empacota múltiplos registros por mensagem e usa 144
+bytes como padrão. A WebApp possui o modo `Tiled RLE`, prepara os mesmos
+pacotes Python via Pyodide e expõe bytes transmitidos, overhead, ocupação,
+quantidade de tiles e progresso de tiles completos.
 
 
 ## Diretriz arquitetural da WebApp (2026-11-25)

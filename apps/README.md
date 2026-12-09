@@ -121,6 +121,17 @@ PYTHONPATH=src:. python3 -m apps.local.tx \
 O RX seleciona o decoder pelo metadata recebido. `--codec` permanece uma
 opcao do TX; o default e `grayscale`.
 
+### Transmissao tiled RLE
+
+O caminho tiled progressivo é uma API do núcleo MM1, não uma opção CLI do TX/RX
+UDP legado. Ele pode ser exercitado com `ImagePipeline.transmit_tiled`; cada
+tile 16×16 é comprimido independentemente, fragmentado em pacotes MM1 reais e
+entregue ao callback assim que validado. Tiles ausentes permanecem como lacunas.
+
+O contrato do framing está em
+[`docs/tiled-transmission.md`](../docs/tiled-transmission.md). O UDP local é
+apenas transporte de laboratório; não representa integração física MeshCore.
+
 ### Descritor inline opcional
 
 Adicione `--transmission-mode descriptor` ao TX para transmitir o contrato
@@ -308,7 +319,9 @@ visualizador grafico.
 - FEC e Reed-Solomon estao implementados como extensao opt-in experimental no
   pipeline local. O modo RS-only da Issue #24 existe somente no harness de
   benchmarks e nao altera o MM1 v1.
-- RLE, JPEG baseline e transmissao progressiva ainda nao estao integrados.
+- RLE tiled e transmissao progressiva estao disponiveis pela API
+  `ImagePipeline.transmit_tiled`; JPEG baseline e refinamento entre resolucoes
+  ainda nao estao integrados.
 - O visualizador depende de um ambiente grafico; `--output` continua disponivel
   em ambientes headless.
 - A integracao com MeshCore sera feita por outro `TransportAdapter` depois da

@@ -47,10 +47,16 @@ const elements = {
   imageEncodedBytes: document.querySelector("#image-encoded-bytes"),
   imageMessageCount: document.querySelector("#image-message-count"),
   imagePacketBytes: document.querySelector("#image-packet-bytes"),
+  imagePayloadLimit: document.querySelector("#image-payload-limit"),
+  imageOverheadBytes: document.querySelector("#image-overhead-bytes"),
+  imagePayloadOccupancy: document.querySelector("#image-payload-occupancy"),
+  imageTileCount: document.querySelector("#image-tile-count"),
   imageIdDisplay: document.querySelector("#image-id-display"),
   imageProgressBar: document.querySelector("#image-progress-bar"),
   imageProgressLabel: document.querySelector("#image-progress-label"),
   receivedImageCanvas: document.querySelector("#received-image-canvas"),
+  improveReceivedImageButton: document.querySelector("#improve-received-image-button"),
+  saveReceivedImageButton: document.querySelector("#save-received-image-button"),
   receivedImageStatus: document.querySelector("#received-image-status"),
   receivedImageMetadata: document.querySelector("#received-image-metadata"),
   receivedImageId: document.querySelector("#received-image-id"),
@@ -64,6 +70,7 @@ const elements = {
   receivedImageFlags: document.querySelector("#received-image-flags"),
   receivedImagePayload: document.querySelector("#received-image-payload"),
   receivedImageFragments: document.querySelector("#received-image-fragments"),
+  receivedImageTiles: document.querySelector("#received-image-tiles"),
   receivedImageFirstPacket: document.querySelector("#received-image-first-packet"),
   receivedImageFirstFragment: document.querySelector("#received-image-first-fragment"),
   receivedImageLastPacket: document.querySelector("#received-image-last-packet"),
@@ -179,6 +186,7 @@ function displayReceivedImageMetadata(session) {
     `${session.firstPacket.payloadLength} bytes`;
   elements.receivedImageFragments.textContent =
     `${session.packets.size}/${session.total}`;
+  elements.receivedImageTiles.textContent = session.tiled ? "0/?" : "N/A";
   elements.receivedImageFirstPacket.textContent =
     formatDateTime(session.firstReceivedAt);
   elements.receivedImageFirstFragment.textContent = session.firstFragmentReceivedAt
@@ -317,6 +325,48 @@ function drawPixels(canvas, pixels) {
   canvas.height = height;
   canvas.getContext("2d").putImageData(imageData, 0, 0);
   canvas.hidden = false;
+  if (canvas === elements.receivedImageCanvas) {
+    elements.improveReceivedImageButton.disabled = false;
+    elements.saveReceivedImageButton.disabled = false;
+  }
+}
+
+function improveReceivedImage() {
+  const canvas = elements.receivedImageCanvas;
+  if (canvas.hidden || !canvas.width || !canvas.height) {
+    return;
+  }
+  const source = document.createElement("canvas");
+  source.width = canvas.width;
+  source.height = canvas.height;
+  source.getContext("2d").drawImage(canvas, 0, 0);
+  const scale = 4;
+  canvas.width = source.width * scale;
+  canvas.height = source.height * scale;
+  const context = canvas.getContext("2d");
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  elements.receivedImageStatus.textContent =
+    "Imagem melhorada localmente com suavização; os dados MM1 não foram alterados.";
+}
+
+function saveReceivedImage() {
+  const canvas = elements.receivedImageCanvas;
+  if (canvas.hidden || !canvas.width || !canvas.height) {
+    return;
+  }
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "meshmedia-received.png";
+    link.click();
+    URL.revokeObjectURL(url);
+  }, "image/png");
 }
 
 async function loadSourceImage(file) {
@@ -388,6 +438,11 @@ function displayEstimate(result) {
   elements.imageEncodedBytes.textContent = `${result.encoded_length} bytes`;
   elements.imageMessageCount.textContent = `${result.packet_count}`;
   elements.imagePacketBytes.textContent = `${result.packet_bytes} bytes`;
+  elements.imagePayloadLimit.textContent = `${result.payload_limit} bytes`;
+  elements.imageOverheadBytes.textContent = `${result.overhead_bytes} bytes`;
+  elements.imagePayloadOccupancy.textContent =
+    `${Number(result.average_payload_occupancy_percent || 0).toFixed(1)}%`;
+  elements.imageTileCount.textContent = String(result.tile_count || 0);
   elements.imageIdDisplay.textContent = String(result.image_id);
   setImageProgress(0, result.packet_count);
 }
@@ -715,7 +770,7 @@ async function processIncomingChannelData({
   );
   armIncomingImageTimeout(key, session);
 
-  if (!progress.complete) {
+  if (!progress.complete && !session.tiled) {
     return;
   }
 
@@ -723,6 +778,18 @@ async function processIncomingChannelData({
     getIncomingImagePackets(session),
     handleIncomingRuntimeStatus,
   );
+  if (session.tiled && result.pixels) {
+    drawPixels(elements.receivedImageCanvas, result.pixels);
+    elements.receivedImageTiles.textContent =
+      `${result.completed_tiles?.length || 0}/${result.tile_count || "?"}`;
+    elements.receivedImageStatus.textContent =
+      `Imagem tiled ${session.imageId}: `
+      + `${result.completed_tiles?.length || 0}/${result.tile_count || "?"} tile(s) completos; `
+      + `${session.packets.size}/${session.total} mensagem(ns).`;
+    if (!result.complete) {
+      return;
+    }
+  }
   if (!result.complete) {
     const missing = result.missing_fragments || getMissingIncomingImageFragments(session);
     updateReceivedImageProgress(
@@ -887,6 +954,8 @@ function handleIncomingMessage(message) {
 }
 
 elements.connectButton.addEventListener("click", () => void connect());
+elements.improveReceivedImageButton.addEventListener("click", improveReceivedImage);
+elements.saveReceivedImageButton.addEventListener("click", saveReceivedImage);
 elements.disconnectButton.addEventListener("click", () => void disconnect());
 elements.userNameForm.addEventListener("submit", (event) => void saveUserName(event));
 elements.userNameInput.addEventListener("input", () => updateControls());

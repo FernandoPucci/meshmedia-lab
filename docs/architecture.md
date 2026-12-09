@@ -36,6 +36,8 @@ codec.
 | Perfil de transmissao | `docs/transmission-profile.md` |
 | Transmission Descriptor | `docs/transmission-descriptor.md` |
 | Modelo/parser do descritor | `src/meshmedia_lab/protocol/descriptor.py` |
+| Framing tiled e reassembly progressiva | `src/meshmedia_lab/protocol/tiled.py` |
+| Renderer progressivo | `src/meshmedia_lab/application/render.py` |
 | Matriz de experimentos | `docs/experiment-matrix.md` |
 | Experimento RGB332 | `benchmarks/rgb332_experiment.py` |
 | Executor Issue #24 | `benchmarks/issue24/` e `benchmarks/issue24_experiment.py` |
@@ -179,6 +181,12 @@ comprimento em cada frame. O header MM1 de 19 bytes e o CRC permanecem
 inalterados. O RX agrupa frames por transmissao e bloco, trata posicoes ausentes
 como erasures e chama o `FecDecoder` antes de entregar os bytes ao decoder de
 imagem.
+
+O modo tiled é uma extensão opt-in separada do FEC. Cada pacote MM1 pode
+carregar vários registros `TL` de tiles RLE; o primeiro pacote também carrega o
+descritor v2. `TileReassembler` percorre todos os registros, mantém estado por
+tile e entrega o tile ao renderer assim que todos os seus bytes estiverem
+presentes e validados.
 
 ## Execucao
 

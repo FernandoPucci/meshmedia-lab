@@ -163,7 +163,21 @@ O frame FEC e uma extensao separada e explicitamente selecionada por
 `FLAG_FEC=0x08`; ele nao acrescenta campos ao corpo deste descritor nem altera
 os bytes legados.
 
-## 6. Vetores fixos
+## 6. Descritor tiled v2
+
+O framing tiled usa `descriptor_version=2` e um corpo de 20 bytes, sem alterar
+o descritor v1. Alem dos campos v1, o corpo inclui `tile_width`, `tile_height`,
+`tile_columns`, `tile_rows` e usa `compression_id=1` para RLE.
+`encoded_length` significa, na versao 2, a soma dos bytes RLE transmitidos dos
+tiles. O tamanho original e derivado estritamente do codec e da geometria de
+cada tile; a semantica v1 nao e reutilizada silenciosamente.
+
+O descritor v2 pode acompanhar vários registros `TL` no mesmo payload MM1. O
+registro `TL` usa `TILE_VERSION=2` e possui 14 bytes fixos antes dos dados:
+`TL`, versão, índice, número/total da parte, comprimento transmitido, offset e
+`data_length`.
+
+## 7. Vetores fixos
 
 Prefixos completos, sem header MM1/CRC:
 

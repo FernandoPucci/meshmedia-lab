@@ -70,7 +70,7 @@ introduz tiling nem altera os campos de duas bytes do cabecalho MM1 v1.
 | Niveis | `2`, `4`, `8`, `16` ou `256` no encoder atual |
 | Empacotamento | Bits mais significativos primeiro dentro do fluxo |
 | Padding final | Bits restantes preenchidos com zero |
-| Compressao | Nenhuma; RLE nao esta ativo |
+| Compressao | Nenhuma no perfil legado; RLE tiled na extensao v2 |
 | Tamanho derivavel | `ceil(width * height * log2(levels) / 8)` bytes |
 
 O valor quantizado ocupa `log2(levels)` bits por pixel. O decoder atual
@@ -152,7 +152,7 @@ Codec, empacotamento e compressao sao conceitos separados.
 | `compression_id` candidato | Significado | Estado |
 |---:|---|---|
 | `0x00` | Nenhuma compressao | Baseline atual |
-| `0x01` | RLE | Futuro; nao implementado |
+| `0x01` | RLE | Implementado no framing tiled v2; não altera o caminho legado |
 
 Um receptor nao deve inferir RLE apenas pelo tamanho do payload. Quando uma
 compressao for introduzida, ela devera ser identificada explicitamente e ter

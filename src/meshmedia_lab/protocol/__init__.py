@@ -23,6 +23,18 @@ from .packet import (
     PacketError,
 )
 from .reassembler import Reassembler, ReassemblyError
+from .tiled import (
+    DecodedTile,
+    TilePart,
+    TileReassembler,
+    TileState,
+    TileTransmissionStats,
+    TiledFragmenter,
+    TiledTransmissionError,
+    packetize_tiles,
+    parse_tile_records,
+    transmission_stats,
+)
 
 __all__ = [
     "FEC_FRAME_HEADER_SIZE",
@@ -45,5 +57,15 @@ __all__ = [
     "Reassembler",
     "ReassemblyError",
     "TransmissionDescriptor",
+    "DecodedTile",
+    "TilePart",
+    "TileReassembler",
+    "TileState",
+    "TileTransmissionStats",
+    "TiledFragmenter",
+    "TiledTransmissionError",
+    "packetize_tiles",
+    "parse_tile_records",
+    "transmission_stats",
     "crc16",
 ]

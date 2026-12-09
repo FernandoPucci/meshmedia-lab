@@ -150,7 +150,7 @@
                   title="Escolha como os pixels serão representados antes da fragmentação MM1."
                 >
                 <option value="grayscale">Grayscale packed</option>
-                <option value="rgb332">RGB332</option>
+                <option value="rgb332" selected>RGB332</option>
               </select>
             </label>
             <label class="field-group">
@@ -164,7 +164,7 @@
                   type="number"
                   min="1"
                   max="128"
-                  value="32"
+                  value="64"
                   title="Largura final da imagem em pixels."
                 >
             </label>
@@ -179,7 +179,7 @@
                   type="number"
                   min="1"
                   max="128"
-                  value="32"
+                  value="64"
                   title="Altura final da imagem em pixels."
                 >
             </label>
@@ -213,25 +213,26 @@
                 <option value="20">20 bytes</option>
                 <option value="40">40 bytes</option>
                 <option value="60">60 bytes</option>
-                <option value="64" selected>64 bytes</option>
+                <option value="64">64 bytes</option>
                 <option value="80">80 bytes</option>
                 <option value="100">100 bytes</option>
                 <option value="120">120 bytes</option>
-                <option value="144">144 bytes</option>
+                <option value="144" selected>144 bytes (máximo)</option>
               </select>
             </label>
             <label class="field-group">
                 <span
                   class="field-label tooltip-label"
-                  title="Legacy envia os dados diretamente. Descriptor inclui um descritor inline opcional no primeiro fragmento, repetindo parâmetros e comprimento para o receptor."
+                  title="Legacy envia os dados diretamente. Descriptor inclui um descritor inline. Tiled RLE transmite tiles independentes com múltiplos registros por payload."
                 >Transmissão</span>
                 <select
                   id="image-transmission-mode"
                   class="field"
-                  title="Escolha entre o caminho legado e o Transmission Descriptor inline. O modo Descriptor exige um receptor compatível."
+                  title="Escolha entre Legacy, Descriptor inline ou Tiled RLE com múltiplos registros por payload. Os modos estendidos exigem receptor compatível."
                 >
-                <option value="legacy" selected>Legacy</option>
+                <option value="legacy">Legacy</option>
                 <option value="descriptor">Descriptor</option>
+                <option value="tiled" selected>Tiled RLE</option>
               </select>
             </label>
           </div>
@@ -280,6 +281,22 @@
             <dd id="image-packet-bytes">—</dd>
           </div>
           <div>
+            <dt title="Bytes do payload configurado para cada mensagem MM1.">Payload configurado</dt>
+            <dd id="image-payload-limit">—</dd>
+          </div>
+          <div>
+            <dt title="Overhead de cabeçalho MM1, CRC, descritor e registros tiled.">Overhead total</dt>
+            <dd id="image-overhead-bytes">—</dd>
+          </div>
+          <div>
+            <dt title="Percentual médio do payload ocupado por bytes úteis de imagem.">Ocupação média</dt>
+            <dd id="image-payload-occupancy">—</dd>
+          </div>
+          <div>
+            <dt title="Quantidade de tiles da imagem, quando o modo Tiled RLE está ativo.">Tiles</dt>
+            <dd id="image-tile-count">—</dd>
+          </div>
+          <div>
             <dt title="Identificador de 16 bits usado para associar os fragmentos à mesma imagem.">Identificador</dt>
             <dd id="image-id-display">—</dd>
           </div>
@@ -290,7 +307,25 @@
             class="field-label tooltip-label"
             title="A reconstrução completa só é exibida depois que todos os fragmentos MM1 únicos são validados e reassemblados. Após inatividade, uma prévia parcial pode ser exibida com áreas sem dados em preto."
           >Imagem recebida</p>
-          <canvas id="received-image-canvas" class="image-canvas" hidden></canvas>
+          <div class="received-image-layout">
+            <canvas id="received-image-canvas" class="image-canvas" hidden></canvas>
+            <div class="received-image-actions">
+              <button
+                id="improve-received-image-button"
+                class="button button-secondary"
+                type="button"
+                disabled
+                title="Amplia a imagem localmente usando suavização bilinear."
+              >Melhorar</button>
+              <button
+                id="save-received-image-button"
+                class="button button-secondary"
+                type="button"
+                disabled
+                title="Baixa a imagem atualmente exibida como PNG."
+              >Salvar</button>
+            </div>
+          </div>
           <p id="received-image-status" class="hint">
             Nenhuma imagem MM1 recebida.
           </p>
@@ -338,6 +373,10 @@
             <div>
               <dt title="Quantidade de fragmentos únicos recebidos em relação ao total anunciado pelo transmissor. Duplicatas não aumentam o contador.">Fragmentos</dt>
               <dd id="received-image-fragments">—</dd>
+            </div>
+            <div>
+              <dt title="Tiles completos e validados pelo TileReassembler.">Tiles completos</dt>
+              <dd id="received-image-tiles">—</dd>
             </div>
             <div>
               <dt title="Data e hora locais em que o primeiro pacote desta imagem foi observado pelo navegador.">Primeiro pacote</dt>

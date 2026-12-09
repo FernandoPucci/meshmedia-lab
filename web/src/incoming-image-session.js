@@ -43,6 +43,7 @@ export function createIncomingImageSession({
     total: inspection.total_fragments,
     metadata: { ...inspection.metadata },
     metadataSignature: metadataSignature(inspection.metadata),
+    tiled: inspection.tiled === true,
     firstPacket: {
       flags: inspection.flags,
       payloadLength: inspection.payload_length,
@@ -79,6 +80,9 @@ export function recordIncomingImagePacket(
   session.lastFragmentNumber = fragmentNumber;
   if (fragmentNumber === 0 && !session.firstFragmentReceivedAt) {
     session.firstFragmentReceivedAt = receivedAt;
+  }
+  if (inspection.tiled === true) {
+    session.tiled = true;
   }
 
   return {
