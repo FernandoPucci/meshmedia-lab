@@ -20,9 +20,9 @@ Docker não acessa a porta serial e não funciona como backend ou proxy.
 - diagnóstico somente em memória no navegador.
 
 O codec e o protocolo Python existentes são executados no navegador por
-Pyodide. A imagem usa o caminho legado MM1 v1 e dados binários de canal
-`0xFFFF` (`DATA_TYPE_DEV`). FEC, retransmissão seletiva e transmissão
-progressiva continuam fora desta etapa.
+Pyodide. A imagem usa o caminho legado MM1 v1 ou o modo tiled RLE, com dados
+binários de canal `0xFFFF` (`DATA_TYPE_DEV`). FEC e retransmissão seletiva
+continuam fora desta etapa; a progressão tiled funciona localmente.
 
 O nome do usuário não é persistido pelo navegador nem incluído nas mensagens.
 Depois de conectar o Companion, clique em `OK` para enviá-lo pelo comando
@@ -69,8 +69,8 @@ informa a recepção incompleta e lista os fragmentos faltantes. Isso é
 diagnóstico local, não retransmissão. Quando existem fragmentos suficientes
 para inferir as posições dos dados, a tela também mostra uma prévia parcial:
 os fragmentos ausentes são preenchidos com preto e a mensagem informa que a
-imagem não está completa. A prévia não é exportada como imagem válida nem
-representa transmissão progressiva.
+imagem não está completa. Essa prévia do caminho legado não é exportada como
+imagem válida nem representa transmissão progressiva tiled.
 
 O payload MM1 é limitado a `144` bytes para manter o pacote completo dentro do
 limite de `165` bytes de dados de canal MeshCore. O transporte usa

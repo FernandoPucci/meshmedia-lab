@@ -319,7 +319,9 @@ visualizador grafico.
 - FEC e Reed-Solomon estao implementados como extensao opt-in experimental no
   pipeline local. O modo RS-only da Issue #24 existe somente no harness de
   benchmarks e nao altera o MM1 v1.
-- RLE, JPEG baseline e transmissao progressiva ainda nao estao integrados.
+- RLE tiled e transmissao progressiva estao disponiveis pela API
+  `ImagePipeline.transmit_tiled`; JPEG baseline e refinamento entre resolucoes
+  ainda nao estao integrados.
 - O visualizador depende de um ambiente grafico; `--output` continua disponivel
   em ambientes headless.
 - A integracao com MeshCore sera feita por outro `TransportAdapter` depois da
