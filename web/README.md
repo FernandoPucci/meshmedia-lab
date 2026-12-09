@@ -34,16 +34,18 @@ aparece no título destacado da página.
 ## Fluxo de imagem
 
 1. Escolha uma imagem local; a página gera preview sem enviá-la à hospedagem.
-2. Selecione `grayscale` ou `rgb332`, dimensão, níveis, payload e modo
+2. A interface inicia com resolução `64x64`, payload `144 bytes (máximo)` e
+   modo `Tiled RLE`. Esses valores podem ser alterados para testes.
+3. Selecione `grayscale` ou `rgb332`, dimensão, níveis, payload e modo
    `legacy`, `descriptor` ou `tiled` (`Tiled RLE`).
-3. No modo tiled, cada tile é comprimido independentemente e vários registros
+4. No modo tiled, cada tile é comprimido independentemente e vários registros
    TL podem compartilhar o mesmo payload MM1.
-4. Clique em **Preparar e estimar**. O Pyodide carrega o codec/protocolo Python
+5. Clique em **Preparar e estimar**. O Pyodide carrega o codec/protocolo Python
    existente, produz os bytes codificados e calcula os pacotes MM1 reais.
-5. Selecione um canal e clique em **Enviar imagem**. O índice é lido do
+6. Selecione um canal e clique em **Enviar imagem**. O índice é lido do
    seletor no momento do clique; preparar a imagem antes de escolher o canal
    não fixa nem troca o destino.
-6. A estação receptora lê `channelData`, valida CRC, reassembla os fragmentos e
+7. A estação receptora lê `channelData`, valida CRC, reassembla os fragmentos e
    mostra a imagem reconstruída. O painel de recepção conserva os metadados do
    primeiro pacote válido (identificador, codec, resolução, versão, tipo de
    mídia, flags, payload e total de fragmentos), além das datas/horas do

@@ -164,7 +164,7 @@
                   type="number"
                   min="1"
                   max="128"
-                  value="32"
+                  value="64"
                   title="Largura final da imagem em pixels."
                 >
             </label>
@@ -179,7 +179,7 @@
                   type="number"
                   min="1"
                   max="128"
-                  value="32"
+                  value="64"
                   title="Altura final da imagem em pixels."
                 >
             </label>
@@ -217,22 +217,22 @@
                 <option value="80">80 bytes</option>
                 <option value="100">100 bytes</option>
                 <option value="120">120 bytes</option>
-                <option value="144" selected>144 bytes</option>
+                <option value="144" selected>144 bytes (máximo)</option>
               </select>
             </label>
             <label class="field-group">
                 <span
                   class="field-label tooltip-label"
-                  title="Legacy envia os dados diretamente. Descriptor inclui um descritor inline opcional no primeiro fragmento, repetindo parâmetros e comprimento para o receptor."
+                  title="Legacy envia os dados diretamente. Descriptor inclui um descritor inline. Tiled RLE transmite tiles independentes com múltiplos registros por payload."
                 >Transmissão</span>
                 <select
                   id="image-transmission-mode"
                   class="field"
                   title="Escolha entre Legacy, Descriptor inline ou Tiled RLE com múltiplos registros por payload. Os modos estendidos exigem receptor compatível."
                 >
-                <option value="legacy" selected>Legacy</option>
+                <option value="legacy">Legacy</option>
                 <option value="descriptor">Descriptor</option>
-                <option value="tiled">Tiled RLE</option>
+                <option value="tiled" selected>Tiled RLE</option>
               </select>
             </label>
           </div>
