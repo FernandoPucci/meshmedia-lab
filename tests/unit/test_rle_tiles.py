@@ -3,6 +3,9 @@ import unittest
 
 from meshmedia_lab.codec.rle import RleError, rle_decode, rle_encode
 from meshmedia_lab.codec.tiles import split_image_tiles, expected_tile_size
+from meshmedia_lab.codec.decoder import ImageDecoder
+from meshmedia_lab.codec.encoder import EncodedImage, ImageEncoder
+from meshmedia_lab.codec.rgb332 import EncodedRgb332Image, Rgb332Decoder, Rgb332Encoder
 from meshmedia_lab.media import CODEC_GRAYSCALE_PACKED, CODEC_RGB332
 
 
@@ -89,6 +92,30 @@ class TileTests(unittest.TestCase):
                         ]
                 self.assertEqual(bytes(rebuilt), source)
 
+    def test_rgb_tiles_match_full_codec_decode_pixel_by_pixel(self):
+        width, height = 62, 64
+        source = tuple(
+            tuple(
+                ((x * 13 + y * 3) & 0xFF, (x * 5 + y * 17) & 0xFF, (x + y) & 0xFF)
+                for x in range(width)
+            )
+            for y in range(height)
+        )
+        encoded = Rgb332Encoder(width, height).encode(source)
+        expected = Rgb332Decoder().decode(
+            EncodedRgb332Image(width, height, encoded.data)
+        )
+        canvas = [[None] * width for _ in range(height)]
+        for tile in split_image_tiles(
+            encoded.data, width=width, height=height, codec=CODEC_RGB332
+        ):
+            pixels = Rgb332Decoder().decode(
+                EncodedRgb332Image(tile.width, tile.height, tile.data)
+            )
+            for row, values in enumerate(pixels):
+                canvas[tile.y + row][tile.x:tile.x + tile.width] = values
+        self.assertEqual(tuple(tuple(row) for row in canvas), expected)
+
     def test_grayscale_packing_is_independent_per_tile(self):
         width, height, levels = 19, 17, 16
         bits = levels.bit_length() - 1
@@ -145,6 +172,28 @@ class TileTests(unittest.TestCase):
                     [value for row in rebuilt for value in row],
                     values,
                 )
+
+    def test_grayscale_tiles_match_full_codec_decode_pixel_by_pixel(self):
+        width, height, levels = 37, 29, 16
+        source = tuple(
+            tuple((x * 19 + y * 7) & 0xFF for x in range(width))
+            for y in range(height)
+        )
+        encoded = ImageEncoder(width, height, levels).encode(source)
+        expected = ImageDecoder().decode(
+            EncodedImage(width, height, levels, encoded.data)
+        )
+        canvas = [[None] * width for _ in range(height)]
+        for tile in split_image_tiles(
+            encoded.data, width=width, height=height,
+            codec=CODEC_GRAYSCALE_PACKED, levels=levels,
+        ):
+            pixels = ImageDecoder().decode(
+                EncodedImage(tile.width, tile.height, levels, tile.data)
+            )
+            for row, values in enumerate(pixels):
+                canvas[tile.y + row][tile.x:tile.x + tile.width] = values
+        self.assertEqual(tuple(tuple(row) for row in canvas), expected)
 
 
 def _unpack_tile(data, count, bits):

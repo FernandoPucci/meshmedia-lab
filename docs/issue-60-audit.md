@@ -15,7 +15,7 @@ Comando executado:
 PYTHONPATH=src:. python3 -m unittest discover -s tests -p 'test_*.py'
 ```
 
-Resultado final: **147 testes aprovados, 0 reprovados**.
+Resultado final: **149 testes aprovados, 0 reprovados**.
 
 Antes da correção foram encontrados dois problemas:
 
@@ -55,6 +55,8 @@ Cobertura aprovada:
 - grayscale com 2, 4, 8, 16 e 256 níveis;
 - reinício do empacotamento de bits em cada tile;
 - reconstrução byte a byte da representação codificada;
+- reconstrução pixel a pixel comparada ao decoder completo de RGB332 e
+  grayscale;
 - geometria row-major e posições dos tiles.
 
 Essa validação é do módulo standalone `split_image_tiles`. Não é ainda uma
