@@ -26,6 +26,24 @@ class RleTests(unittest.TestCase):
         cases += [rng.randbytes(n) for n in (1, 2, 127, 128, 129, 1024)]
         for raw in cases:
             self.assertEqual(rle_decode(rle_encode(raw), len(raw)), raw)
+            self.assertEqual(rle_encode(raw), rle_encode(raw))
+
+    def test_random_roundtrips_and_determinism(self):
+        for seed in range(20):
+            rng = random.Random(seed)
+            raw = bytes(rng.randrange(256) for _ in range(4096 + seed))
+            encoded = rle_encode(raw)
+            self.assertEqual(encoded, rle_encode(raw))
+            self.assertEqual(raw, rle_decode(encoded, len(raw)))
+
+    def test_literal_boundaries_and_truncation_variants(self):
+        for length in (1, 127, 128, 129, 257):
+            raw = bytes((index * 37) & 0xFF for index in range(length))
+            encoded = rle_encode(raw)
+            self.assertEqual(rle_decode(encoded, length), raw)
+        for malformed in (b"\x7f", b"\x7f" + bytes(127), b"\xff"):
+            with self.assertRaises(RleError):
+                rle_decode(malformed)
 
     def test_malformed_and_wrong_size(self):
         for raw in (b"\x02\x11\x22", b"\x80"):
@@ -46,11 +64,30 @@ class TileTests(unittest.TestCase):
         self.assertEqual((tiles[-1].x, tiles[-1].y), (48, 48))
 
     def test_non_multiple_dimensions(self):
-        tiles = split_image_tiles(bytes(range(256)) * 16, width=62, height=64,
+        source = bytes(range(62)) * 64
+        tiles = split_image_tiles(source, width=62, height=64,
                                   codec=CODEC_RGB332)
         right = [t for t in tiles if t.tile_x == 3]
         self.assertTrue(all(t.width == 14 for t in right))
         self.assertEqual(len(tiles), 16)
+
+    def test_all_requested_rgb_geometries_round_trip_by_tile(self):
+        for width, height in ((64, 64), (62, 64), (64, 62), (7, 9), (1, 1)):
+            with self.subTest(width=width, height=height):
+                source = bytes((x * 17 + y * 31) & 0xFF
+                               for y in range(height) for x in range(width))
+                tiles = split_image_tiles(
+                    source, width=width, height=height, codec=CODEC_RGB332
+                )
+                rebuilt = bytearray(width * height)
+                for tile in tiles:
+                    values = list(tile.data)
+                    for row in range(tile.height):
+                        start = (tile.y + row) * width + tile.x
+                        rebuilt[start:start + tile.width] = values[
+                            row * tile.width:(row + 1) * tile.width
+                        ]
+                self.assertEqual(bytes(rebuilt), source)
 
     def test_grayscale_packing_is_independent_per_tile(self):
         width, height, levels = 19, 17, 16
@@ -71,6 +108,56 @@ class TileTests(unittest.TestCase):
             self.assertEqual(len(tile.data), expected_tile_size(
                 tile.width, tile.height, CODEC_GRAYSCALE_PACKED, levels))
         self.assertEqual((tiles[-1].width, tiles[-1].height), (3, 1))
+
+    def test_grayscale_all_levels_rebuilds_encoded_pixels(self):
+        width, height = 37, 29
+        for levels in (2, 4, 8, 16, 256):
+            with self.subTest(levels=levels):
+                bits = levels.bit_length() - 1
+                values = [
+                    (x * 7 + y * 11) % levels
+                    for y in range(height) for x in range(width)
+                ]
+                packed = bytearray()
+                accumulator = 0
+                available = 0
+                for value in values:
+                    accumulator = (accumulator << bits) | value
+                    available += bits
+                    if available >= 8:
+                        available -= 8
+                        packed.append((accumulator >> available) & 0xFF)
+                if available:
+                    packed.append((accumulator << (8 - available)) & 0xFF)
+                tiles = split_image_tiles(
+                    bytes(packed), width=width, height=height,
+                    codec=CODEC_GRAYSCALE_PACKED, levels=levels,
+                )
+                rebuilt = [[None] * width for _ in range(height)]
+                for tile in tiles:
+                    tile_values = _unpack_tile(tile.data, tile.width * tile.height, bits)
+                    for row in range(tile.height):
+                        start = row * tile.width
+                        rebuilt[tile.y + row][tile.x:tile.x + tile.width] = (
+                            tile_values[start:start + tile.width]
+                        )
+                self.assertEqual(
+                    [value for row in rebuilt for value in row],
+                    values,
+                )
+
+
+def _unpack_tile(data, count, bits):
+    values = []
+    accumulator = 0
+    available = 0
+    for byte in data:
+        accumulator = (accumulator << 8) | byte
+        available += 8
+        while available >= bits and len(values) < count:
+            available -= bits
+            values.append((accumulator >> available) & ((1 << bits) - 1))
+    return values
 
 
 if __name__ == "__main__":

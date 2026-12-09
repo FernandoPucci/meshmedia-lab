@@ -23,6 +23,15 @@ def rle_encode(data: bytes) -> bytes:
             if i + 1 < len(source) and source[i] == source[i + 1]:
                 break
             i += 1
+        # Keep one byte of a run of three or more in the literal packet when
+        # the run follows literals. This is the canonical Issue #60 vector
+        # convention (run-of-three becomes literal-one + run-of-two).
+        if i < len(source) and 0 < i - start < 128:
+            run = 1
+            while i + run < len(source) and source[i + run] == source[i] and run < 128:
+                run += 1
+            if run >= 3:
+                i += 1
         literal = source[start:i]
         out.append(len(literal) - 1)
         out.extend(literal)

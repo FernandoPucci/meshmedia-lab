@@ -6,6 +6,19 @@ do software ou do protocolo.
 
 ## [Unreleased]
 
+### Auditoria Issue #60
+
+- Corrigido o encoder RLE para produzir o vetor canônico misto definido pela
+  issue.
+- Ampliados os testes de limites, aleatoriedade, determinismo, geometria RGB e
+  níveis grayscale.
+- Corrigido o fixture do teste RGB `62x64`, que fornecia bytes além do tamanho
+  declarado.
+- Adicionado benchmark standalone com tempos medidos, expansão, imagens
+  completas/parciais e relatório em `docs/issue-60-audit.md`.
+- Confirmado que framing tiled, reassemblagem progressiva e alteração do
+  Transmission Descriptor continuam fora desta etapa.
+
 ### WebApp — transmissão inicial de imagens MM1
 
 - Adicionado upload, preview, seleção de codec, dimensões, níveis, payload e
