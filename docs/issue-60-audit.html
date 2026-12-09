@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Auditoria Issue #60 — RLE e Tiles</title>
+  <style>
+    :root { color-scheme: light; --ink:#172033; --muted:#526074; --line:#d8dee9; --blue:#155eef; --green:#087443; --orange:#9a6700; }
+    body { margin:0; background:#f5f7fb; color:var(--ink); font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif; }
+    main { max-width:1100px; margin:0 auto; padding:32px 22px 64px; }
+    header, section { background:white; border:1px solid var(--line); border-radius:14px; padding:24px; margin:18px 0; box-shadow:0 3px 14px #1720330d; }
+    h1 { margin:0 0 8px; font-size:2rem; } h2 { margin-top:0; color:#263b69; }
+    h3 { color:#344054; } .meta { color:var(--muted); }
+    .status { display:inline-block; border-radius:999px; padding:4px 12px; font-weight:700; margin:4px 4px 4px 0; }
+    .ok { background:#dcfae6; color:var(--green); } .warn { background:#fff1c2; color:var(--orange); }
+    table { width:100%; border-collapse:collapse; margin:12px 0; } th,td { border-bottom:1px solid var(--line); padding:10px 8px; text-align:left; } th { background:#f8fafc; }
+    code { background:#eef2f7; border-radius:4px; padding:2px 5px; } pre { background:#101828; color:#e6edf5; border-radius:8px; padding:14px; overflow:auto; }
+    .gallery { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; } figure { margin:0; } figure img { width:100%; border:1px solid var(--line); border-radius:8px; image-rendering:auto; } figcaption { color:var(--muted); font-size:.9rem; margin-top:4px; }
+    a { color:var(--blue); } li { margin:6px 0; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Auditoria técnica da Issue #60</h1>
+    <p class="meta">Branch <code>feat/rle-tiled-progressive</code> · commit <code>49ce2df</code></p>
+    <span class="status ok">149 testes aprovados</span>
+    <span class="status ok">0 reprovados</span>
+    <span class="status warn">Framing ainda não implementado</span>
+    <p>Auditoria standalone de RLE e extração independente de tiles. O
+    Transmission Descriptor e a integração de transporte não foram alterados.</p>
+  </header>
+
+  <section>
+    <h2>Validação automatizada</h2>
+    <ul>
+      <li>RLE: dados aleatórios, padrões repetitivos, limites 1/2/127/128/129,
+      streams truncados, tamanho esperado e determinismo.</li>
+      <li>Tiles RGB332: 64×64, 62×64, 64×62 e dimensões menores que 16×16.</li>
+      <li>Grayscale: 2, 4, 8, 16 e 256 níveis, com empacotamento reiniciado por tile.</li>
+      <li>Reconstrução byte a byte e pixel a pixel comparada ao decoder completo.</li>
+      <li>Descritor v1: vetores, versões, codecs, dimensões, comprimentos, CRC e inconsistências.</li>
+    </ul>
+    <pre>PYTHONPATH=src:. python3 -m unittest discover -s tests -p 'test_*.py'
+149 tests OK
+
+python3 -m pytest -q
+149 passed, 1 warning</pre>
+  </section>
+
+  <section>
+    <h2>Benchmark medido</h2>
+    <table>
+      <thead><tr><th>Codec / resolução</th><th>Original</th><th>RLE global</th><th>RLE por tiles</th><th>Encode</th><th>Decode</th></tr></thead>
+      <tbody>
+        <tr><td>RGB332 32×32</td><td>1024 B</td><td>945 B</td><td>990 B</td><td>0,63 ms</td><td>0,22 ms</td></tr>
+        <tr><td>RGB332 62×64</td><td>3968 B</td><td>3200 B</td><td>3409 B</td><td>2,51 ms</td><td>0,82 ms</td></tr>
+        <tr><td>Grayscale 32×32</td><td>512 B</td><td>486 B</td><td>503 B</td><td>0,28 ms</td><td>0,07 ms</td></tr>
+        <tr><td>Grayscale 128×128</td><td>8192 B</td><td>6517 B</td><td>6957 B</td><td>5,02 ms</td><td>1,38 ms</td></tr>
+      </tbody>
+    </table>
+    <p>Expansões confirmadas: dados alternados de 1024→1032 bytes e dados
+    aleatórios de 1024→1035 bytes. A quantidade de pacotes tiled não foi
+    estimada porque o framing ainda não existe nesta branch.</p>
+  </section>
+
+  <section>
+    <h2>Evidências visuais</h2>
+    <p>As imagens completas e parciais foram geradas em
+    <code>artifacts/issue-60-audit/</code>. As áreas pretas nas imagens parciais
+    representam tiles removidos no experimento standalone.</p>
+    <div class="gallery">
+      <figure><img src="../artifacts/issue-60-audit/cartoon_1_32x32-rgb332-32x32-complete.png"><figcaption>RGB332 32×32 completa</figcaption></figure>
+      <figure><img src="../artifacts/issue-60-audit/cartoon_1_32x32-rgb332-32x32-partial.png"><figcaption>RGB332 32×32 parcial</figcaption></figure>
+      <figure><img src="../artifacts/issue-60-audit/cartoon_1_128x128-grayscale-128x128-complete.png"><figcaption>Grayscale 128×128 completa</figcaption></figure>
+      <figure><img src="../artifacts/issue-60-audit/cartoon_1_128x128-grayscale-128x128-partial.png"><figcaption>Grayscale 128×128 parcial</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Não aprovado nesta etapa</h2>
+    <p>Não há implementação de framing de partes, <code>TileReassembler</code>,
+    timeout por tile ou renderização progressiva no receptor MM1. Portanto,
+    perdas de fragmentos, duplicatas de partes e timeout de transporte ainda
+    não podem ser declarados aprovados.</p>
+    <p>Relatório textual: <a href="issue-60-audit.md">docs/issue-60-audit.md</a></p>
+  </section>
+</main>
+</body>
+</html>
