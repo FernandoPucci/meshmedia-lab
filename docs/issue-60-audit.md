@@ -146,10 +146,12 @@ O benchmark gerou em `artifacts/issue-60-audit/`:
 
 Esta seção preserva o histórico acima e registra a camada implementada depois da
 auditoria. A decisão foi documentada em [`tiled-transmission.md`](tiled-transmission.md):
-alternativa A, um pacote MM1 por parte de tile. O cabeçalho MM1 de 19 bytes e o
-CRC de 2 bytes não foram alterados.
+inicialmente alternativa A e, nesta revisão, alternativa B/D com múltiplos
+registros por mensagem. O cabeçalho MM1 de 19 bytes e o CRC de 2 bytes não foram
+alterados.
 
-Entregas: descritor independente v2; registros `TL`; fragmentação real;
+Entregas: descritor independente v2; registros `TL` v2 com `data_length`;
+fragmentação real com múltiplos registros por payload;
 `TileReassembler` fora de ordem com duplicatas, CRC, validação e timeout por
 tile; integração local no `ImagePipeline.transmit_tiled`; e renderer que
 preserva lacunas. Os testes usam objetos `Packet` serializados reais e são
@@ -157,9 +159,9 @@ integração local de protocolo/transporte, não ensaio em hardware MeshCore.
 
 ### Benchmark atualizado
 
-Execução: `PYTHONPATH=src:. python3 benchmarks/issue60_audit.py
---output artifacts/issue-60-tiled`. Payload MM1: 64 bytes. As contagens tiled
-abaixo são mensagens efetivamente serializadas:
+Execução histórica: `PYTHONPATH=src:. python3 benchmarks/issue60_audit.py
+--output artifacts/issue-60-tiled`. Payload MM1: 64 bytes. As contagens abaixo
+registram o framing anterior, antes do empacotamento:
 
 | Codec / resolução | Original | RLE global | RLE tiled | Mensagens tiled | Reassembly ms |
 |---|---:|---:|---:|---:|---:|
@@ -171,3 +173,27 @@ abaixo são mensagens efetivamente serializadas:
 Os tempos são de uma execução local. O benchmark gerou imagens completas,
 parciais e recebidas fora de ordem em `artifacts/issue-60-tiled/`; o último
 artefato passa pelo `TileReassembler`.
+
+## Benchmark após o empacotamento de registros
+
+Comando:
+
+```bash
+PYTHONPATH=src:. python3 benchmarks/issue60_audit.py \
+  --output artifacts/issue-60-tiled-v2
+```
+
+Payload MM1: 144 bytes. As mensagens tiled abaixo foram serializadas pelo
+packetizer atual e verificadas pelo `Packet.to_bytes()`:
+
+| Codec / resolução | Raw | RLE global | Tiled anterior | Tiled empacotado |
+|---|---:|---:|---:|---:|
+| RGB332 32×32 | 8 | 7 | 9 | 8 |
+| RGB332 64×64 | 29 | 20 | 29 | 24 |
+| RGB332 62×64 | 28 | 23 | 35 | 28 |
+| Grayscale 32×32 | 4 | 4 | 5 | 5 |
+| Grayscale 128×128 | 57 | 46 | 97 | 61 |
+
+O empacotamento reduz o RGB332 64×64 para a meta de 24 mensagens e o RGB332
+62×64 para 28 mensagens. Os artefatos visuais correspondentes ficam em
+`artifacts/issue-60-tiled-v2/`.

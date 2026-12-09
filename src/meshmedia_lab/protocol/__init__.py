@@ -32,6 +32,7 @@ from .tiled import (
     TiledFragmenter,
     TiledTransmissionError,
     packetize_tiles,
+    parse_tile_records,
     transmission_stats,
 )
 
@@ -64,6 +65,7 @@ __all__ = [
     "TiledFragmenter",
     "TiledTransmissionError",
     "packetize_tiles",
+    "parse_tile_records",
     "transmission_stats",
     "crc16",
 ]

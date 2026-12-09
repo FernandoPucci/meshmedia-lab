@@ -58,7 +58,7 @@ def expected_encoded_length(metadata: ImageMetadata) -> int:
 
 @dataclass(frozen=True, slots=True)
 class TransmissionDescriptor:
-    """Complete image contract; only NONE compression and empty extras in v1."""
+    """Complete image contract for legacy v1 or tiled compression v2."""
 
     metadata: ImageMetadata
     encoded_length: int
@@ -112,7 +112,7 @@ class TransmissionDescriptor:
                 raise DescriptorError("compressed length must be positive")
 
     def to_bytes(self) -> bytes:
-        """Serialize the complete 19-byte prefix (not a packet or CRC)."""
+        """Serialize the descriptor prefix (not a packet or CRC)."""
 
         if self.version == DESCRIPTOR_VERSION:
             body = _BODY.pack(

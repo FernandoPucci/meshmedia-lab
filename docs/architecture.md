@@ -182,10 +182,11 @@ inalterados. O RX agrupa frames por transmissao e bloco, trata posicoes ausentes
 como erasures e chama o `FecDecoder` antes de entregar os bytes ao decoder de
 imagem.
 
-O modo tiled é uma extensão opt-in separada do FEC. Cada pacote MM1 carrega uma
-única parte `TL` de um tile RLE; o primeiro pacote também carrega o descritor
-v2. `TileReassembler` mantém estado por tile e entrega o tile ao renderer assim
-que todos os seus bytes estiverem presentes e validados.
+O modo tiled é uma extensão opt-in separada do FEC. Cada pacote MM1 pode
+carregar vários registros `TL` de tiles RLE; o primeiro pacote também carrega o
+descritor v2. `TileReassembler` percorre todos os registros, mantém estado por
+tile e entrega o tile ao renderer assim que todos os seus bytes estiverem
+presentes e validados.
 
 ## Execucao
 

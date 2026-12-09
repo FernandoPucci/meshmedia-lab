@@ -213,11 +213,11 @@
                 <option value="20">20 bytes</option>
                 <option value="40">40 bytes</option>
                 <option value="60">60 bytes</option>
-                <option value="64" selected>64 bytes</option>
+                <option value="64">64 bytes</option>
                 <option value="80">80 bytes</option>
                 <option value="100">100 bytes</option>
                 <option value="120">120 bytes</option>
-                <option value="144">144 bytes</option>
+                <option value="144" selected>144 bytes</option>
               </select>
             </label>
             <label class="field-group">
@@ -228,10 +228,11 @@
                 <select
                   id="image-transmission-mode"
                   class="field"
-                  title="Escolha entre o caminho legado e o Transmission Descriptor inline. O modo Descriptor exige um receptor compatível."
+                  title="Escolha entre Legacy, Descriptor inline ou Tiled RLE com múltiplos registros por payload. Os modos estendidos exigem receptor compatível."
                 >
                 <option value="legacy" selected>Legacy</option>
                 <option value="descriptor">Descriptor</option>
+                <option value="tiled">Tiled RLE</option>
               </select>
             </label>
           </div>
@@ -278,6 +279,22 @@
           <div>
             <dt title="Soma dos bytes de todos os pacotes MM1, incluindo cabeçalho e CRC.">Bytes MM1 totais</dt>
             <dd id="image-packet-bytes">—</dd>
+          </div>
+          <div>
+            <dt title="Bytes do payload configurado para cada mensagem MM1.">Payload configurado</dt>
+            <dd id="image-payload-limit">—</dd>
+          </div>
+          <div>
+            <dt title="Overhead de cabeçalho MM1, CRC, descritor e registros tiled.">Overhead total</dt>
+            <dd id="image-overhead-bytes">—</dd>
+          </div>
+          <div>
+            <dt title="Percentual médio do payload ocupado por bytes úteis de imagem.">Ocupação média</dt>
+            <dd id="image-payload-occupancy">—</dd>
+          </div>
+          <div>
+            <dt title="Quantidade de tiles da imagem, quando o modo Tiled RLE está ativo.">Tiles</dt>
+            <dd id="image-tile-count">—</dd>
           </div>
           <div>
             <dt title="Identificador de 16 bits usado para associar os fragmentos à mesma imagem.">Identificador</dt>
@@ -338,6 +355,10 @@
             <div>
               <dt title="Quantidade de fragmentos únicos recebidos em relação ao total anunciado pelo transmissor. Duplicatas não aumentam o contador.">Fragmentos</dt>
               <dd id="received-image-fragments">—</dd>
+            </div>
+            <div>
+              <dt title="Tiles completos e validados pelo TileReassembler.">Tiles completos</dt>
+              <dd id="received-image-tiles">—</dd>
             </div>
             <div>
               <dt title="Data e hora locais em que o primeiro pacote desta imagem foi observado pelo navegador.">Primeiro pacote</dt>

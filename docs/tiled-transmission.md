@@ -13,10 +13,11 @@ Foram avaliadas duas alternativas:
 | A — um pacote MM1 por parte de tile | Reassembly simples, perda isolada por tile, ordem arbitrária natural e cálculo exato de mensagens | Repete o cabeçalho MM1 por parte |
 | B — vários registros no payload | Melhor aproveitamento em tiles muito pequenos | Receptor precisa multiplexar registros, uma perda afeta vários tiles e o CRC não identifica o registro corrompido |
 
-Esta etapa escolhe **A**. O custo de 21 bytes por pacote é explícito e
-mensurável, enquanto a independência de tiles e a entrega progressiva são mais
-importantes que a pequena economia potencial da alternativa B em imagens
-pequenas. Cada payload contém exatamente uma parte.
+O framing inicialmente implementado foi A. Após a medição, esta revisão adota
+**B**: vários registros de tiles por payload MM1. O custo de 21 bytes por
+mensagem permanece, mas o registro TL é repetido somente quando necessário.
+Cada tile continua independente; somente a perda de uma mensagem pode afetar
+vários tiles que compartilhavam aquele payload.
 
 ## Descriptor tiled v2
 
@@ -36,23 +37,29 @@ dos tiles RLE; não é o tamanho original. O tamanho original de cada tile é
 validado pelo codec, pela geometria e pelo descritor. RLE pode expandir:
 o transmissor transmite RLE nesta extensão e registra a expansão nas métricas.
 
-## Registro de parte
+## Registro de parte v2
 
 ```text
-TL | version(1) | tile_index(2) | part_number(2) | part_count(2)
-   | transmitted_length(2) | offset(2) | part_data
+TL | version(2) | tile_index(2) | part_number(2) | part_count(2)
+   | transmitted_length(2) | offset(2) | data_length(1) | part_data
 ```
 
-O registro ocupa 13 bytes de overhead. `tile_index` é row-major. Cada tile é
-RLE-encoded independentemente; `part_count`, `offset` e o comprimento total
-permitem detectar ausência, sobreposição e cobertura incompleta. O CRC MM1
-valida cada pacote; a reconstrução valida adicionalmente RLE e tamanho
-original do tile.
+O registro ocupa 14 bytes de overhead. `tile_index` é row-major. Cada tile é
+RLE-encoded independentemente; `part_count`, `offset`, `data_length` e o
+comprimento total permitem detectar ausência, sobreposição e cobertura
+incompleta. Um payload MM1 pode conter registros de tiles diferentes. O CRC MM1
+valida cada pacote; a reconstrução valida adicionalmente RLE e tamanho original
+do tile.
 
 O descritor é enviado no primeiro pacote, mas registros posteriores podem ser
 armazenados fora de ordem antes dele. O cabeçalho MM1 continua identificando
 imagem, codec e dimensões; o descritor completa a geometria tiled e a política
 de compressão.
+
+O packetizer padrão usa payload MM1 de 144 bytes e rejeita valores acima desse
+limite no perfil MeshCore conservador. O primeiro pacote reserva 23 bytes para
+o descritor; partes normais podem carregar até 130 bytes de dados RLE e a
+primeira parte até 107 bytes.
 
 ## Estados e timeout
 

@@ -14,6 +14,8 @@ const PYTHON_FILES = [
   "codec/decoder.py",
   "codec/encoder.py",
   "codec/rgb332.py",
+  "codec/rle.py",
+  "codec/tiles.py",
   "fec/__init__.py",
   "fec/contract.py",
   "fec/reed_solomon.py",
@@ -25,6 +27,7 @@ const PYTHON_FILES = [
   "protocol/fragmenter.py",
   "protocol/packet.py",
   "protocol/reassembler.py",
+  "protocol/tiled.py",
   "simulation/__init__.py",
   "simulation/channel.py",
   "transport/__init__.py",
@@ -45,7 +48,16 @@ from meshmedia_lab.codec import (
     Rgb332Decoder,
     Rgb332Encoder,
 )
-from meshmedia_lab.protocol import Fragmenter, Packet, Reassembler
+from meshmedia_lab.protocol import (
+    Fragmenter,
+    Packet,
+    Reassembler,
+    TileReassembler,
+    packetize_tiles,
+    parse_tile_records,
+)
+from meshmedia_lab.codec.tiles import split_image_tiles
+from meshmedia_lab.codec.rle import rle_encode
 from meshmedia_lab.protocol.descriptor import (
     DESCRIPTOR_PREFIX_SIZE,
     TransmissionDescriptor,
@@ -116,12 +128,44 @@ def browser_prepare(request_json):
         if transmission_mode == "descriptor"
         else None
     )
-    packets = Fragmenter(max_payload_size=payload).fragment(
-        encoded.data,
-        image_id=image_id,
-        metadata=encoded.metadata,
-        descriptor=descriptor,
-    )
+    tiled = transmission_mode == "tiled"
+    if tiled:
+        tiles = split_image_tiles(
+            encoded.data,
+            width=encoded.metadata.width,
+            height=encoded.metadata.height,
+            codec=encoded.metadata.codec,
+            levels=encoded.metadata.levels,
+        )
+        packets = packetize_tiles(
+            tiles,
+            image_id=image_id,
+            metadata=encoded.metadata,
+            max_payload_size=payload,
+        )
+        transmitted_image_bytes = sum(len(tile.data) for tile in tiles)
+        tile_rle_length = sum(len(rle_encode(tile.data)) for tile in tiles)
+        tile_fragment_counts = {}
+        for packet in packets:
+            payload_bytes = packet.payload
+            if packet.fragment_number == 0:
+                _, payload_bytes = TransmissionDescriptor.from_payload(payload_bytes)
+            for record in parse_tile_records(payload_bytes):
+                tile_fragment_counts[record.tile_index] = (
+                    tile_fragment_counts.get(record.tile_index, 0) + 1
+                )
+        compression_bytes = tile_rle_length
+    else:
+        packets = Fragmenter(max_payload_size=payload).fragment(
+            encoded.data,
+            image_id=image_id,
+            metadata=encoded.metadata,
+            descriptor=descriptor,
+        )
+        tiles = ()
+        compression_bytes = len(encoded.data)
+        transmitted_image_bytes = len(encoded.data)
+        tile_fragment_counts = {}
 
     if codec == "grayscale":
         encoded_image = EncodedImage(
@@ -146,8 +190,19 @@ def browser_prepare(request_json):
             "codec": codec,
             "metadata": _metadata_dict(encoded.metadata),
             "encoded_length": len(encoded.data),
+            "transmitted_image_bytes": transmitted_image_bytes,
+            "compressed_length": compression_bytes,
             "packet_count": len(raw_packets),
             "packet_bytes": packet_bytes,
+            "payload_limit": payload,
+            "overhead_bytes": packet_bytes - compression_bytes,
+            "average_payload_occupancy_percent": (
+                100 * compression_bytes / (len(raw_packets) * payload)
+                if raw_packets else 0
+            ),
+            "tiled": tiled,
+            "tile_count": len(tiles),
+            "fragments_per_tile": tile_fragment_counts,
             "packets": raw_packets,
             "preview_pixels": _image_dict(reconstructed),
         }
@@ -156,20 +211,96 @@ def browser_prepare(request_json):
 
 def browser_inspect_packet(packet_json):
     packet = Packet.from_bytes(bytes(json.loads(packet_json)))
-    return json.dumps(
-        {
+    result = {
             "image_id": packet.image_id,
             "fragment_number": packet.fragment_number,
             "total_fragments": packet.total_fragments,
             "flags": packet.flags,
             "payload_length": len(packet.payload),
             "metadata": _metadata_dict(packet.metadata),
-        }
+    }
+    payload = packet.payload
+    descriptor_version = None
+    if packet.fragment_number == 0 and payload[:2] == b"TD":
+        descriptor, payload = TransmissionDescriptor.from_payload(payload)
+        descriptor_version = descriptor.version
+    try:
+        result["tile_records"] = len(parse_tile_records(payload))
+        result["tiled"] = descriptor_version == 2 or packet.fragment_number != 0
+        result["descriptor_version"] = descriptor_version
+    except Exception:
+        result["tile_records"] = 0
+        result["tiled"] = False
+    return json.dumps(result)
+
+
+def _browser_decode_tiled_packets(raw_packets):
+    reassembler = TileReassembler()
+    valid_fragments = set()
+    invalid_packets = []
+    canvas = None
+    metadata = None
+    for raw_packet in raw_packets:
+        try:
+            packet = Packet.from_bytes(bytes(raw_packet))
+            metadata = metadata or packet.metadata
+            valid_fragments.add(packet.fragment_number)
+            decoded = reassembler.add(packet)
+            ready = ([] if decoded is None else [decoded]) + list(
+                reassembler.drain_ready()
+            )
+            if canvas is None:
+                canvas = [
+                    [0] * packet.metadata.width
+                    for _ in range(packet.metadata.height)
+                ]
+            for tile in ready:
+                for row, values in enumerate(tile.pixels):
+                    y = tile.tile.y + row
+                    canvas[y][tile.tile.x:tile.tile.x + tile.tile.width] = values
+        except Exception as error:
+            invalid_packets.append(str(error))
+    expected_tiles = (
+        reassembler.descriptor.tile_columns * reassembler.descriptor.tile_rows
+        if reassembler.descriptor is not None else None
     )
+    complete = expected_tiles is not None and len(reassembler.completed_tiles) == expected_tiles
+    return {
+        "complete": complete,
+        "tiled": True,
+        "rejected": reassembler.rejected,
+        "received_fragments": len(valid_fragments),
+        "missing_fragments": [
+            number for number in range(reassembler._total or 0)
+            if number not in valid_fragments
+        ],
+        "completed_tiles": list(reassembler.completed_tiles),
+        "tile_count": expected_tiles,
+        "missing_tiles": (
+            [index for index in range(expected_tiles)
+             if index not in reassembler.completed_tiles]
+            if expected_tiles is not None else []
+        ),
+        "invalid_packets": invalid_packets,
+        "metadata": _metadata_dict(metadata) if metadata is not None else None,
+        "pixels": (
+            [list(row) for row in canvas]
+            if canvas is not None else None
+        ),
+    }
 
 
 def browser_decode_packets(packets_json):
     raw_packets = json.loads(packets_json)
+    for raw_packet in raw_packets:
+        try:
+            candidate = Packet.from_bytes(bytes(raw_packet))
+            if candidate.flags & 0x04 and candidate.payload[:2] == b"TD":
+                descriptor, _ = TransmissionDescriptor.from_payload(candidate.payload)
+                if descriptor.version == 2:
+                    return json.dumps(_browser_decode_tiled_packets(raw_packets))
+        except Exception:
+            continue
     reassembler = Reassembler()
     valid_fragment_numbers = set()
     invalid_packets = []
@@ -203,6 +334,18 @@ def browser_decode_packets(packets_json):
 
 def browser_decode_partial_packets(packets_json):
     raw_packets = json.loads(packets_json)
+    for raw_packet in raw_packets:
+        try:
+            candidate = Packet.from_bytes(bytes(raw_packet))
+            if candidate.flags & 0x04 and candidate.payload[:2] == b"TD":
+                descriptor, _ = TransmissionDescriptor.from_payload(candidate.payload)
+                if descriptor.version == 2:
+                    result = _browser_decode_tiled_packets(raw_packets)
+                    result["partial"] = not result["complete"]
+                    result["reason"] = None
+                    return json.dumps(result)
+        except Exception:
+            continue
     packets = {}
     metadata = None
     image_id = None

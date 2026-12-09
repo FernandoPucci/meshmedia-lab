@@ -163,8 +163,10 @@ automatica. Cabeçalho MM1 de 19 bytes e CRC permanecem inalterados.
 
 O contrato abstrato de FEC e o Reed-Solomon foram integrados ao pipeline local
 como modo opt-in. O frame FEC usa `FLAG_FEC=0x08` e nao altera o header MM1 de
-19 bytes, o CRC ou o caminho legado. ACK/NACK, retransmissao seletiva,
-transmissao progressiva e um adaptador MeshCore continuam fora da implementacao.
+19 bytes, o CRC ou o caminho legado. ACK/NACK, retransmissao seletiva e um
+adaptador MeshCore continuam fora da implementacao. A transmissão progressiva
+de tiles RLE está implementada no pipeline local e na WebApp, mas refinamento
+entre resoluções permanece futuro.
 
 O `1` de MM1 identifica a primeira versao do protocolo no cabecalho. Ele nao e a
 versao do pacote Python: a implementacao de referencia atualmente e `0.1.0`.

@@ -37,6 +37,61 @@ class TiledTransmissionTests(unittest.TestCase):
         self.assertTrue(all(len(p.payload) <= 64 for p in self.packets))
         self.assertGreater(stats.overhead_bytes, 0)
 
+    def test_one_mm1_packet_contains_multiple_tile_records(self):
+        packets = packetize_tiles(
+            self.tiles, image_id=7, metadata=self.metadata, max_payload_size=144
+        )
+        multi = []
+        for packet in packets:
+            payload = packet.payload
+            if packet.fragment_number == 0:
+                payload = TransmissionDescriptor.from_payload(payload)[1]
+            records = []
+            offset = 0
+            while offset < len(payload):
+                record, offset = TilePart.from_payload(payload, offset)
+                records.append(record)
+            if len(records) > 1:
+                multi.append(records)
+        self.assertTrue(multi)
+        self.assertTrue(any(len({record.tile_index for record in records}) > 1
+                            for records in multi))
+
+    def test_payload_limit_is_serialized_not_estimated(self):
+        packets = packetize_tiles(
+            self.tiles, image_id=7, metadata=self.metadata, max_payload_size=144
+        )
+        self.assertLessEqual(max(len(packet.to_bytes()) for packet in packets), 165)
+        with self.assertRaises(ValueError):
+            packetize_tiles(
+                self.tiles, image_id=7, metadata=self.metadata, max_payload_size=145
+            )
+
+    def test_loss_of_packet_with_multiple_records_preserves_other_tiles(self):
+        packets = packetize_tiles(
+            self.tiles, image_id=7, metadata=self.metadata, max_payload_size=144
+        )
+        dropped = next(
+            packet for packet in packets
+            if packet.fragment_number != 0
+            and len(packet.payload) > PART_HEADER_SIZE + 1
+        )
+        receiver = TileReassembler()
+        for packet in packets:
+            if packet is not dropped:
+                receiver.add(Packet.from_bytes(packet.to_bytes()))
+        self.assertGreater(len(receiver.completed_tiles), 0)
+        self.assertLess(len(receiver.completed_tiles), len(self.tiles))
+
+    def test_loss_of_descriptor_packet_keeps_later_tiles_decodable(self):
+        packets = packetize_tiles(
+            self.tiles, image_id=7, metadata=self.metadata, max_payload_size=144
+        )
+        receiver = TileReassembler()
+        for packet in packets[1:]:
+            receiver.add(Packet.from_bytes(packet.to_bytes()))
+        self.assertGreater(len(receiver.completed_tiles), 0)
+
     def test_out_of_order_and_progressive_completion(self):
         receiver = TileReassembler()
         returned = []
@@ -64,16 +119,16 @@ class TiledTransmissionTests(unittest.TestCase):
             self.packets[0].payload
         )[0].to_bytes())
         missing = next(
-            TilePart.from_bytes(
+            TilePart.from_payload(
                 p.payload[descriptor_size:] if p.fragment_number == 0 else p.payload
-            )
+            )[0]
             for p in self.packets
             if p.fragment_number != 0
-            and TilePart.from_bytes(p.payload).tile_index == 0
+            and TilePart.from_payload(p.payload)[0].tile_index == 0
         )
         for packet in self.packets:
             raw = packet.payload[descriptor_size:] if packet.fragment_number == 0 else packet.payload
-            part = TilePart.from_bytes(raw)
+            part = TilePart.from_payload(raw)[0]
             if (part.tile_index == missing.tile_index
                     and part.part_number == missing.part_number
                     and packet.fragment_number != 0):
@@ -96,14 +151,14 @@ class TiledTransmissionTests(unittest.TestCase):
             self.packets[0].payload
         )[0].to_bytes())
         last = max(
-            TilePart.from_bytes(
+            TilePart.from_payload(
                 p.payload[descriptor_size:] if p.fragment_number == 0 else p.payload
-            ).tile_index
+            )[0].tile_index
             for p in self.packets
         )
         for packet in self.packets:
             raw = packet.payload[descriptor_size:] if packet.fragment_number == 0 else packet.payload
-            part = TilePart.from_bytes(raw)
+            part = TilePart.from_payload(raw)[0]
             if part.tile_index == 0 and part.part_number > 0:
                 continue
             receiver.add(Packet.from_bytes(packet.to_bytes()))

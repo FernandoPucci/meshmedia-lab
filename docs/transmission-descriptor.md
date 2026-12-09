@@ -172,6 +172,11 @@ o descritor v1. Alem dos campos v1, o corpo inclui `tile_width`, `tile_height`,
 tiles. O tamanho original e derivado estritamente do codec e da geometria de
 cada tile; a semantica v1 nao e reutilizada silenciosamente.
 
+O descritor v2 pode acompanhar vários registros `TL` no mesmo payload MM1. O
+registro `TL` usa `TILE_VERSION=2` e possui 14 bytes fixos antes dos dados:
+`TL`, versão, índice, número/total da parte, comprimento transmitido, offset e
+`data_length`.
+
 ## 7. Vetores fixos
 
 Prefixos completos, sem header MM1/CRC:

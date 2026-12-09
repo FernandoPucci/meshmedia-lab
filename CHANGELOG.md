@@ -28,6 +28,15 @@ do software ou do protocolo.
 - Adicionados fragmentação real, reassembly independente por tile, duplicatas,
   validação de cobertura, timeout por tile e callbacks de renderização local.
 
+### Issue #60 — registros tiled empacotados
+
+- Evoluído o registro `TL` para v2 com `data_length` explícito.
+- Permitidos múltiplos registros de tiles na mesma mensagem MM1.
+- Alterado o payload tiled padrão para 144 bytes, respeitando o limite
+  conservador de 165 bytes do `GRP_DATA`.
+- Integrado o packetizer tiled real à WebApp, com modo `Tiled RLE`,
+  estimativas de overhead, ocupação e tiles completos.
+
 ### WebApp — transmissão inicial de imagens MM1
 
 - Adicionado upload, preview, seleção de codec, dimensões, níveis, payload e
