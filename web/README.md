@@ -51,6 +51,9 @@ aparece no título destacado da página.
    primeiro pacote válido (identificador, codec, resolução, versão, tipo de
    mídia, flags, payload e total de fragmentos), além das datas/horas do
    primeiro pacote, do fragmento zero e do último pacote observado.
+   Ao lado da imagem recebida, **Melhorar** aplica suavização local para ampliar
+   os pixels e **Salvar** baixa o canvas exibido como PNG. Essas ações não
+   alteram os bytes MM1 nem o resultado do reassembly.
 
 Os nomes dos parâmetros de envio e dos campos de recepção possuem tooltips
 nativos do navegador: passe o mouse sobre o termo para consultar o significado

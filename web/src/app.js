@@ -55,6 +55,8 @@ const elements = {
   imageProgressBar: document.querySelector("#image-progress-bar"),
   imageProgressLabel: document.querySelector("#image-progress-label"),
   receivedImageCanvas: document.querySelector("#received-image-canvas"),
+  improveReceivedImageButton: document.querySelector("#improve-received-image-button"),
+  saveReceivedImageButton: document.querySelector("#save-received-image-button"),
   receivedImageStatus: document.querySelector("#received-image-status"),
   receivedImageMetadata: document.querySelector("#received-image-metadata"),
   receivedImageId: document.querySelector("#received-image-id"),
@@ -323,6 +325,48 @@ function drawPixels(canvas, pixels) {
   canvas.height = height;
   canvas.getContext("2d").putImageData(imageData, 0, 0);
   canvas.hidden = false;
+  if (canvas === elements.receivedImageCanvas) {
+    elements.improveReceivedImageButton.disabled = false;
+    elements.saveReceivedImageButton.disabled = false;
+  }
+}
+
+function improveReceivedImage() {
+  const canvas = elements.receivedImageCanvas;
+  if (canvas.hidden || !canvas.width || !canvas.height) {
+    return;
+  }
+  const source = document.createElement("canvas");
+  source.width = canvas.width;
+  source.height = canvas.height;
+  source.getContext("2d").drawImage(canvas, 0, 0);
+  const scale = 4;
+  canvas.width = source.width * scale;
+  canvas.height = source.height * scale;
+  const context = canvas.getContext("2d");
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  elements.receivedImageStatus.textContent =
+    "Imagem melhorada localmente com suavização; os dados MM1 não foram alterados.";
+}
+
+function saveReceivedImage() {
+  const canvas = elements.receivedImageCanvas;
+  if (canvas.hidden || !canvas.width || !canvas.height) {
+    return;
+  }
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "meshmedia-received.png";
+    link.click();
+    URL.revokeObjectURL(url);
+  }, "image/png");
 }
 
 async function loadSourceImage(file) {
@@ -910,6 +954,8 @@ function handleIncomingMessage(message) {
 }
 
 elements.connectButton.addEventListener("click", () => void connect());
+elements.improveReceivedImageButton.addEventListener("click", improveReceivedImage);
+elements.saveReceivedImageButton.addEventListener("click", saveReceivedImage);
 elements.disconnectButton.addEventListener("click", () => void disconnect());
 elements.userNameForm.addEventListener("submit", (event) => void saveUserName(event));
 elements.userNameInput.addEventListener("input", () => updateControls());

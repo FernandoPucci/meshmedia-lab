@@ -331,6 +331,19 @@ dd {
   object-fit: contain;
 }
 
+.received-image-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+}
+
+.received-image-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
 .image-estimate {
   margin-top: 1.25rem;
 }

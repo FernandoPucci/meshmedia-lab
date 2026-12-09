@@ -307,7 +307,25 @@
             class="field-label tooltip-label"
             title="A reconstrução completa só é exibida depois que todos os fragmentos MM1 únicos são validados e reassemblados. Após inatividade, uma prévia parcial pode ser exibida com áreas sem dados em preto."
           >Imagem recebida</p>
-          <canvas id="received-image-canvas" class="image-canvas" hidden></canvas>
+          <div class="received-image-layout">
+            <canvas id="received-image-canvas" class="image-canvas" hidden></canvas>
+            <div class="received-image-actions">
+              <button
+                id="improve-received-image-button"
+                class="button button-secondary"
+                type="button"
+                disabled
+                title="Amplia a imagem localmente usando suavização bilinear."
+              >Melhorar</button>
+              <button
+                id="save-received-image-button"
+                class="button button-secondary"
+                type="button"
+                disabled
+                title="Baixa a imagem atualmente exibida como PNG."
+              >Salvar</button>
+            </div>
+          </div>
           <p id="received-image-status" class="hint">
             Nenhuma imagem MM1 recebida.
           </p>
