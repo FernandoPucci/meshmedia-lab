@@ -1414,9 +1414,11 @@ Experimentar:
 - Compressão.
 - JPEG reduzido como baseline.
 
-## Fase 8 — Transmissão progressiva (PLANEJADA; NAO INICIADA)
+## Fase 8 — Transmissão progressiva (PARCIAL)
 
-Implementar refinamento progressivo.
+O framing tiled RLE e a entrega progressiva de tiles completos estao
+implementados no caminho local. Refinamento entre resolucoes continua fora
+desta etapa.
 
 Possível sequência:
 

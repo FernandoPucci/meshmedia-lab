@@ -19,6 +19,15 @@ do software ou do protocolo.
 - Confirmado que framing tiled, reassemblagem progressiva e alteração do
   Transmission Descriptor continuam fora desta etapa.
 
+### Issue #60 — framing tiled progressivo
+
+- Especificada a alternativa A: um pacote MM1 por parte de tile, preservando o
+  cabeçalho MM1 v1 e o CRC existentes.
+- Adicionado descritor tiled v2 com comprimento comprimido, geometria da grade,
+  codec e compressão explícitos.
+- Adicionados fragmentação real, reassembly independente por tile, duplicatas,
+  validação de cobertura, timeout por tile e callbacks de renderização local.
+
 ### WebApp — transmissão inicial de imagens MM1
 
 - Adicionado upload, preview, seleção de codec, dimensões, níveis, payload e

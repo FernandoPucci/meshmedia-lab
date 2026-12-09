@@ -141,3 +141,33 @@ O benchmark gerou em `artifacts/issue-60-audit/`:
 3. Implementar `TileReassembler` com estados, duplicatas, timeout e isolamento
    de falhas.
 4. Reexecutar a bateria de perdas e progressão antes de integrar TX/RX.
+
+## Implementação seguinte — framing tiled progressivo
+
+Esta seção preserva o histórico acima e registra a camada implementada depois da
+auditoria. A decisão foi documentada em [`tiled-transmission.md`](tiled-transmission.md):
+alternativa A, um pacote MM1 por parte de tile. O cabeçalho MM1 de 19 bytes e o
+CRC de 2 bytes não foram alterados.
+
+Entregas: descritor independente v2; registros `TL`; fragmentação real;
+`TileReassembler` fora de ordem com duplicatas, CRC, validação e timeout por
+tile; integração local no `ImagePipeline.transmit_tiled`; e renderer que
+preserva lacunas. Os testes usam objetos `Packet` serializados reais e são
+integração local de protocolo/transporte, não ensaio em hardware MeshCore.
+
+### Benchmark atualizado
+
+Execução: `PYTHONPATH=src:. python3 benchmarks/issue60_audit.py
+--output artifacts/issue-60-tiled`. Payload MM1: 64 bytes. As contagens tiled
+abaixo são mensagens efetivamente serializadas:
+
+| Codec / resolução | Original | RLE global | RLE tiled | Mensagens tiled | Reassembly ms |
+|---|---:|---:|---:|---:|---:|
+| RGB332 32×32 | 1024 | 945 | 990 | 26 | 7,56 |
+| RGB332 62×64 | 3968 | 3200 | 3409 | 78 | 25,02 |
+| Grayscale 32×32 | 512 | 486 | 503 | 14 | 4,70 |
+| Grayscale 128×128 | 8192 | 6517 | 6957 | 164 | 59,25 |
+
+Os tempos são de uma execução local. O benchmark gerou imagens completas,
+parciais e recebidas fora de ordem em `artifacts/issue-60-tiled/`; o último
+artefato passa pelo `TileReassembler`.

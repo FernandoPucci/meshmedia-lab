@@ -1,4 +1,4 @@
-"""Strict, transport-independent Transmission Descriptor v1 (ADR 0004)."""
+"""Strict, transport-independent Transmission Descriptors."""
 
 import struct
 from dataclasses import dataclass
@@ -16,6 +16,12 @@ DESCRIPTOR_VERSION = 1
 _BODY = struct.Struct("!BBBBHHHIBB")
 DESCRIPTOR_BODY_SIZE = _BODY.size
 DESCRIPTOR_PREFIX_SIZE = 3 + DESCRIPTOR_BODY_SIZE
+TILED_DESCRIPTOR_VERSION = 2
+COMPRESSION_NONE = 0
+COMPRESSION_RLE = 1
+_TILED_BODY = struct.Struct("!BBBBHHHIBBBBBB")
+TILED_DESCRIPTOR_BODY_SIZE = _TILED_BODY.size
+TILED_DESCRIPTOR_PREFIX_SIZE = 3 + TILED_DESCRIPTOR_BODY_SIZE
 
 
 class DescriptorError(ValueError):
@@ -60,37 +66,68 @@ class TransmissionDescriptor:
     flags: int = 0
     compression_id: int = 0
     codec_parameters: bytes = b""
+    tile_width: int = 0
+    tile_height: int = 0
+    tile_columns: int = 0
+    tile_rows: int = 0
 
     def __post_init__(self) -> None:
         for field in ("version", "flags", "compression_id", "encoded_length"):
             if type(getattr(self, field)) is not int:
                 raise DescriptorError(f"{field} must be an integer")
-        if self.version != DESCRIPTOR_VERSION:
+        if self.version not in (DESCRIPTOR_VERSION, TILED_DESCRIPTOR_VERSION):
             raise DescriptorError("unsupported descriptor version")
         if self.flags != 0:
             raise DescriptorError("unsupported descriptor flags")
-        if self.compression_id != 0:
+        tiled = self.version == TILED_DESCRIPTOR_VERSION
+        if self.compression_id not in (
+            (COMPRESSION_NONE, COMPRESSION_RLE) if tiled else (COMPRESSION_NONE,)
+        ):
             raise DescriptorError("unsupported descriptor compression")
         if not isinstance(self.codec_parameters, bytes) or self.codec_parameters:
-            raise DescriptorError("descriptor v1 requires empty codec parameters")
-        if self.encoded_length != expected_encoded_length(self.metadata):
-            raise DescriptorError("encoded length does not match codec metadata")
+            raise DescriptorError("descriptor requires empty codec parameters")
+        if not tiled:
+            if any(
+                value != 0
+                for value in (
+                    self.tile_width,
+                    self.tile_height,
+                    self.tile_columns,
+                    self.tile_rows,
+                )
+            ):
+                raise DescriptorError("tile fields require descriptor v2")
+            if self.encoded_length != expected_encoded_length(self.metadata):
+                raise DescriptorError("encoded length does not match codec metadata")
+        else:
+            if self.compression_id != COMPRESSION_RLE:
+                raise DescriptorError("descriptor v2 requires RLE compression")
+            if not 1 <= self.tile_width <= 16 or not 1 <= self.tile_height <= 16:
+                raise DescriptorError("tile dimensions must be between 1 and 16")
+            expected_columns = (self.metadata.width + self.tile_width - 1) // self.tile_width
+            expected_rows = (self.metadata.height + self.tile_height - 1) // self.tile_height
+            if (self.tile_columns, self.tile_rows) != (expected_columns, expected_rows):
+                raise DescriptorError("tile grid does not match image dimensions")
+            if not 0 < self.encoded_length <= 0xFFFFFFFF:
+                raise DescriptorError("compressed length must be positive")
 
     def to_bytes(self) -> bytes:
         """Serialize the complete 19-byte prefix (not a packet or CRC)."""
 
-        body = _BODY.pack(
-            self.version,
-            self.flags,
-            self.metadata.media_type,
-            self.metadata.codec,
-            self.metadata.width,
-            self.metadata.height,
-            self.metadata.levels,
-            self.encoded_length,
-            self.compression_id,
-            len(self.codec_parameters),
-        )
+        if self.version == DESCRIPTOR_VERSION:
+            body = _BODY.pack(
+                self.version, self.flags, self.metadata.media_type, self.metadata.codec,
+                self.metadata.width, self.metadata.height, self.metadata.levels,
+                self.encoded_length, self.compression_id, len(self.codec_parameters),
+            )
+        else:
+            body = _TILED_BODY.pack(
+                self.version, self.flags, self.metadata.media_type, self.metadata.codec,
+                self.metadata.width, self.metadata.height, self.metadata.levels,
+                self.encoded_length, self.compression_id, self.tile_width,
+                self.tile_height, self.tile_columns, self.tile_rows,
+                len(self.codec_parameters),
+            )
         return DESCRIPTOR_MARKER + bytes((len(body),)) + body
 
     @classmethod
@@ -115,14 +152,22 @@ class TransmissionDescriptor:
         if payload[:2] != DESCRIPTOR_MARKER:
             raise DescriptorError("invalid descriptor marker")
         length = payload[2]
-        if length != DESCRIPTOR_BODY_SIZE:
-            raise DescriptorError("descriptor body length must be 16")
+        if length not in (DESCRIPTOR_BODY_SIZE, TILED_DESCRIPTOR_BODY_SIZE):
+            raise DescriptorError("unsupported descriptor body length")
         if len(payload) < 3 + length:
             raise DescriptorError("truncated descriptor body")
-        (
-            version, flags, media_type, codec, width, height, levels,
-            encoded_length, compression_id, parameters_length,
-        ) = _BODY.unpack(payload[3:DESCRIPTOR_PREFIX_SIZE])
+        if length == DESCRIPTOR_BODY_SIZE:
+            (
+                version, flags, media_type, codec, width, height, levels,
+                encoded_length, compression_id, parameters_length,
+            ) = _BODY.unpack(payload[3:DESCRIPTOR_PREFIX_SIZE])
+            tile_width = tile_height = tile_columns = tile_rows = 0
+        else:
+            (
+                version, flags, media_type, codec, width, height, levels,
+                encoded_length, compression_id, tile_width, tile_height,
+                tile_columns, tile_rows, parameters_length,
+            ) = _TILED_BODY.unpack(payload[3:TILED_DESCRIPTOR_PREFIX_SIZE])
         if parameters_length != 0:
             raise DescriptorError("descriptor v1 requires empty codec parameters")
         try:
@@ -141,5 +186,10 @@ class TransmissionDescriptor:
             version=version,
             flags=flags,
             compression_id=compression_id,
+            tile_width=tile_width,
+            tile_height=tile_height,
+            tile_columns=tile_columns,
+            tile_rows=tile_rows,
         )
-        return descriptor, payload[DESCRIPTOR_PREFIX_SIZE:]
+        prefix_size = 3 + length
+        return descriptor, payload[prefix_size:]

@@ -180,6 +180,8 @@ Documentacao complementar:
   explicitos, codecs e limites do perfil.
 - [`docs/transmission-descriptor.md`](docs/transmission-descriptor.md): contrato
   do descritor inline opt-in no primeiro fragmento MM1 v1.
+- [`docs/tiled-transmission.md`](docs/tiled-transmission.md): framing tiled RLE,
+  descritor v2, reassembly e limites.
 - [`docs/experiment-matrix.md`](docs/experiment-matrix.md): cenarios, metricas
   e separacao entre simulacao e radio real.
 - [`docs/rgb332-experiment.md`](docs/rgb332-experiment.md): metodo, resultados
@@ -561,7 +563,8 @@ PY
 ## Limitacoes atuais
 
 - Nao ha comunicacao real com MeshCore.
-- Retransmissao e RLE ainda nao estao implementadas; FEC e Reed-Solomon estao
+- RLE tiled e reassemblagem progressiva estao disponiveis no caminho MM1 local;
+  retransmissao continua nao implementada. FEC e Reed-Solomon permanecem
   disponiveis somente no modo experimental opt-in local.
 - UDP local nao representa ainda perdas ou latencia de radio por padrao.
 - A simulacao de perda e corrupcao permanece disponivel no componente de canal.

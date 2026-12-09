@@ -1,9 +1,4 @@
-"""Reproducible standalone audit for Issue #60.
-
-This intentionally does not create MM1 tile-framing packets. Packet counts for
-the uncompressed and global-RLE streams are analytical estimates and are
-labelled as such; tile transport remains unimplemented on this branch.
-"""
+"""Reproducible local MM1 tiled transmission benchmark for Issue #60."""
 
 from __future__ import annotations
 
@@ -22,6 +17,8 @@ from meshmedia_lab.codec.rgb332 import EncodedRgb332Image, Rgb332Decoder, Rgb332
 from meshmedia_lab.codec.rle import rle_decode, rle_encode
 from meshmedia_lab.codec.tiles import split_image_tiles
 from meshmedia_lab.media import CODEC_GRAYSCALE_PACKED, CODEC_RGB332
+from meshmedia_lab.protocol.packet import Packet
+from meshmedia_lab.protocol.tiled import TileReassembler, packetize_tiles, transmission_stats
 
 
 def _pixels_from_file(path: Path, codec: str, width: int, height: int):
@@ -108,6 +105,28 @@ def audit_fixture(path: Path, output: Path, codec: str, width: int, height: int)
     payload = 64
     baseline_packets = math.ceil(raw_size / payload)
     global_rle_packets = math.ceil(compressed_size / payload)
+    tiled_packets = packetize_tiles(
+        tiles, image_id=1, metadata=encoded.metadata, max_payload_size=payload
+    )
+    tiled_stats = transmission_stats(tiles, tiled_packets)
+
+    def reassemble():
+        receiver = TileReassembler()
+        for packet in reversed(tiled_packets):
+            receiver.add(Packet.from_bytes(packet.to_bytes()))
+        return receiver
+
+    receiver, reassembly_ms = _measure(reassemble)
+    received = _render_tiles(
+        encoded.metadata,
+        tiles,
+        missing={
+            (tile.tile_x, tile.tile_y)
+            for tile in tiles
+            if tile.tile_y * ((width + 15) // 16) + tile.tile_x
+            not in receiver.completed_tiles
+        },
+    )
     complete = _render_tiles(encoded.metadata, tiles, missing=set())
     partial = _render_tiles(
         encoded.metadata,
@@ -117,6 +136,7 @@ def audit_fixture(path: Path, output: Path, codec: str, width: int, height: int)
     stem = f"{path.stem}-{codec}-{width}x{height}"
     _save_pixels(output / f"{stem}-complete.png", complete, codec)
     _save_pixels(output / f"{stem}-partial.png", partial, codec)
+    _save_pixels(output / f"{stem}-received-out-of-order.png", received, codec)
     return {
         "fixture": str(path),
         "codec": codec,
@@ -132,16 +152,17 @@ def audit_fixture(path: Path, output: Path, codec: str, width: int, height: int)
             "payload": payload,
             "raw": baseline_packets,
             "global_rle": global_rle_packets,
-            "tiled_rle": None,
-            "note": "tiled transport framing is not implemented on this branch",
+            "tiled_rle": tiled_stats.message_count,
         },
         "measured_average_ms": {
             "global_rle_encode": encode_ms,
             "global_rle_decode": decode_ms,
+            "tiled_reassembly": reassembly_ms,
         },
         "tiles": len(tiles),
         "complete_image": f"{stem}-complete.png",
         "partial_image": f"{stem}-partial.png",
+        "received_out_of_order_image": f"{stem}-received-out-of-order.png",
     }
 
 

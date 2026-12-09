@@ -1,11 +1,12 @@
 """Local end-to-end image transmission pipeline."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from meshmedia_lab.codec.decoder import ImageDecoder
 from meshmedia_lab.codec.encoder import EncodedImage, ImageEncoder
 from meshmedia_lab.codec.rgb332 import EncodedRgb332Image, Rgb332Decoder, Rgb332Encoder
+from meshmedia_lab.codec.tiles import split_image_tiles
 from meshmedia_lab.fec import (
     FecConfig,
     FecDecoder,
@@ -22,6 +23,12 @@ from meshmedia_lab.protocol.fec import (
 )
 from meshmedia_lab.protocol.fragmenter import Fragmenter
 from meshmedia_lab.protocol.reassembler import Reassembler, ReassemblyError
+from meshmedia_lab.protocol.packet import Packet
+from meshmedia_lab.protocol.tiled import (
+    DecodedTile,
+    TileReassembler,
+    packetize_tiles,
+)
 from meshmedia_lab.simulation.channel import ChannelSimulator
 from meshmedia_lab.transport.receiver import Receiver
 
@@ -43,6 +50,16 @@ class TransmissionResult:
     packets_sent: int
     packets_received: int
     fec_transmission: FecTransmission | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class TiledTransmissionResult:
+    image: tuple[tuple[object | None, ...], ...]
+    encoded_size: int
+    transmitted_tile_bytes: int
+    packets_sent: int
+    packets_received: int
+    rendered_tiles: int
 
 
 class ImagePipeline:
@@ -212,4 +229,55 @@ class ImagePipeline:
             packets_sent=len(packets),
             packets_received=received_count,
             fec_transmission=fec_transmission,
+        )
+
+    def transmit_tiled(
+        self,
+        pixels: Sequence[Sequence[int]] | Sequence[Sequence[tuple[int, int, int]]],
+        *,
+        image_id: int = 1,
+        channel: ChannelSimulator | None = None,
+        on_tile: Callable[[DecodedTile, tuple[tuple[object | None, ...], ...]], None] | None = None,
+    ) -> TiledTransmissionResult:
+        """Send real MM1 tiled packets and render each validated tile."""
+        encoded = self.encoder.encode(pixels)
+        tiles = split_image_tiles(
+            encoded.data,
+            width=encoded.metadata.width,
+            height=encoded.metadata.height,
+            codec=encoded.metadata.codec,
+            levels=encoded.metadata.levels,
+        )
+        packets = packetize_tiles(
+            tiles,
+            image_id=image_id,
+            metadata=encoded.metadata,
+            max_payload_size=self.fragmenter.max_payload_size,
+        )
+        delivered = channel.transmit(tuple(packet.to_bytes() for packet in packets)) if channel else tuple(
+            packet.to_bytes() for packet in packets
+        )
+        receiver = TileReassembler()
+        canvas = [[None] * encoded.metadata.width for _ in range(encoded.metadata.height)]
+        received = 0
+        for raw in delivered:
+            try:
+                decoded = receiver.add(Packet.from_bytes(raw))
+            except (ValueError, ReassemblyError):
+                continue
+            received += 1
+            ready = (() if decoded is None else (decoded,)) + receiver.drain_ready()
+            for decoded_tile in ready:
+                for row, values in enumerate(decoded_tile.pixels):
+                    y = decoded_tile.tile.y + row
+                    canvas[y][decoded_tile.tile.x:decoded_tile.tile.x + decoded_tile.tile.width] = values
+                if on_tile is not None:
+                    on_tile(decoded_tile, tuple(tuple(row) for row in canvas))
+        return TiledTransmissionResult(
+            image=tuple(tuple(row) for row in canvas),
+            encoded_size=len(encoded.data),
+            transmitted_tile_bytes=sum(len(packet.payload) for packet in packets),
+            packets_sent=len(packets),
+            packets_received=received,
+            rendered_tiles=len(receiver.rendered_tiles),
         )
