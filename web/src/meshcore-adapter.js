@@ -144,24 +144,39 @@ export class MeshCoreSerialAdapter {
   }
 
   requestMessageDrain() {
+    if (!this.connection) {
+      return Promise.resolve([]);
+    }
+
     this.messageDrainRequested = true;
     if (!this.messageDrainPromise) {
-      this.messageDrainPromise = this.drainRequestedMessages()
-        .catch((error) => this.handleOperationError(error))
+      const connection = this.connection;
+      const generation = this.connectionGeneration;
+      let drainPromise;
+      drainPromise = this.drainRequestedMessages(connection, generation)
+        .catch((error) => this.handleOperationError(error, connection, generation))
         .finally(() => {
+          if (this.messageDrainPromise !== drainPromise) {
+            return;
+          }
           this.messageDrainPromise = null;
-          if (this.messageDrainRequested && this.connection) {
+          if (this.messageDrainRequested
+            && this.connection === connection
+            && this.connectionGeneration === generation) {
             this.requestMessageDrain();
           }
         });
+      this.messageDrainPromise = drainPromise;
     }
     return this.messageDrainPromise;
   }
 
-  async drainRequestedMessages() {
-    while (this.connection && this.messageDrainRequested) {
+  async drainRequestedMessages(connection, generation) {
+    while (this.connection === connection
+      && this.connectionGeneration === generation
+      && this.messageDrainRequested) {
       this.messageDrainRequested = false;
-      await this.readMessages();
+      await this.readMessagesForConnection(connection, generation);
     }
   }
 
@@ -205,8 +220,13 @@ export class MeshCoreSerialAdapter {
       this.connection = null;
       this.channels = [];
       this.connectionGeneration += 1;
+      this.operations.close(new MeshCoreAdapterError(
+        "A conexão do Companion foi encerrada.",
+        "disconnected",
+      ));
       this.operations = new SerialOperationQueue();
       this.messageDrainRequested = false;
+      this.messageDrainPromise = null;
       this.emitState("error", { error });
       throw error;
     }
@@ -219,12 +239,22 @@ export class MeshCoreSerialAdapter {
       return;
     }
 
-    this.activeTransmission?.controller.abort();
+    const transmission = this.activeTransmission;
+    transmission?.controller.abort();
+    if (this.activeTransmission === transmission) {
+      this.activeTransmission = null;
+    }
+    const oldOperations = this.operations;
     this.connection = null;
     this.channels = [];
     this.connectionGeneration += 1;
+    oldOperations.close(new MeshCoreAdapterError(
+      "A conexão do Companion foi encerrada.",
+      "disconnected",
+    ));
     this.operations = new SerialOperationQueue();
     this.messageDrainRequested = false;
+    this.messageDrainPromise = null;
     connection.off("disconnected", this.handleDisconnected);
     connection.off(this.constants.PushCodes.MsgWaiting, this.handleMessageWaiting);
     try {
@@ -235,8 +265,7 @@ export class MeshCoreSerialAdapter {
   }
 
   async listChannels() {
-    return this.operations.run(async () => {
-      const connection = this.requireConnection();
+    return this.runConnectionOperation(async (connection) => {
       const channels = await withTimeout(
         connection.getChannels(),
         this.operationTimeoutMs,
@@ -270,8 +299,7 @@ export class MeshCoreSerialAdapter {
       throw new MeshCoreAdapterError("Digite uma mensagem antes de enviar.", "empty-message");
     }
 
-    return this.operations.run(async () => {
-      const connection = this.requireConnection();
+    return this.runConnectionOperation(async (connection) => {
       await withTimeout(
         connection.sendChannelTextMessage(normalizedChannelIdx, text.trim()),
         this.operationTimeoutMs,
@@ -288,8 +316,7 @@ export class MeshCoreSerialAdapter {
       throw new MeshCoreAdapterError(error.message, error.code);
     }
 
-    return this.operations.run(async () => {
-      const connection = this.requireConnection();
+    return this.runConnectionOperation(async (connection) => {
       if (typeof connection.setAdvertName !== "function") {
         throw new MeshCoreAdapterError(
           "Esta versão do Companion não oferece alteração do nome.",
@@ -306,8 +333,7 @@ export class MeshCoreSerialAdapter {
   }
 
   async getFirmwareName() {
-    return this.operations.run(async () => {
-      const connection = this.requireConnection();
+    return this.runConnectionOperation(async (connection) => {
       if (typeof connection.getSelfInfo !== "function") {
         throw new MeshCoreAdapterError(
           "Esta versão do Companion não permite ler o nome do aparelho.",
@@ -378,28 +404,33 @@ export class MeshCoreSerialAdapter {
       controller,
       connection,
       generation: this.connectionGeneration,
+      queue: this.operations,
+      queued: 0,
       accepted: 0,
       submitted: 0,
       startedAt: Date.now(),
     };
     this.activeTransmission = transmission;
-    onTransmissionState({
-      state: "submitting",
-      submitted: 0,
-      accepted: 0,
-      total: packets.length,
-    });
 
     try {
+      this.notifyTransmissionCallback(onTransmissionState, {
+        state: "submitting",
+        queued: 0,
+        submitted: 0,
+        accepted: 0,
+        total: packets.length,
+      }, "onTransmissionState");
+
       for (let index = 0; index < packets.length; index += 1) {
         this.assertTransmissionActive(transmission);
-        transmission.submitted += 1;
+        transmission.queued += 1;
 
         // Only the command occupies the serial queue. The pacing interval is
         // deliberately outside the queue so message drains can run between
         // image packets.
-        await this.operations.run(async () => {
+        await transmission.queue.run(async () => {
           this.assertTransmissionActive(transmission);
+          transmission.submitted += 1;
           await this.sendChannelDataCommand(
             connection,
             normalizedChannelIdx,
@@ -409,19 +440,21 @@ export class MeshCoreSerialAdapter {
         });
 
         transmission.accepted += 1;
-        onProgress({
+        this.notifyTransmissionCallback(onProgress, {
           sent: transmission.accepted,
+          queued: transmission.queued,
           submitted: transmission.submitted,
           accepted: transmission.accepted,
           total: packets.length,
-        });
-        onTransmissionState({
+        }, "onProgress");
+        this.notifyTransmissionCallback(onTransmissionState, {
           state: "accepted-local",
+          queued: transmission.queued,
           submitted: transmission.submitted,
           accepted: transmission.accepted,
           total: packets.length,
           fragment: index,
-        });
+        }, "onTransmissionState");
 
         if (index < packets.length - 1) {
           await wait(interPacketDelayMs, controller.signal);
@@ -437,13 +470,14 @@ export class MeshCoreSerialAdapter {
       const result = {
         state: "not-confirmed",
         deliveryConfirmed: false,
+        queued: transmission.queued,
         submitted: transmission.submitted,
         accepted: transmission.accepted,
         total: packets.length,
         startedAt: transmission.startedAt,
         completedAt: Date.now(),
       };
-      onTransmissionState(result);
+      this.notifyTransmissionCallback(onTransmissionState, result, "onTransmissionState");
       return result;
     } catch (error) {
       let transmissionError = error;
@@ -476,17 +510,53 @@ export class MeshCoreSerialAdapter {
       onTransmissionState({
         state,
         deliveryConfirmed: false,
+        queued: transmission.queued,
         submitted: transmission.submitted,
         accepted: transmission.accepted,
         total: packets.length,
         error: transmissionError,
-      });
+      }, "onTransmissionState");
       throw transmissionError;
     } finally {
       signal?.removeEventListener("abort", abortExternalSignal);
       if (this.activeTransmission === transmission) {
         this.activeTransmission = null;
       }
+    }
+  }
+
+  notifyTransmissionCallback(callback, payload, callbackName) {
+    try {
+      callback(payload);
+    } catch (error) {
+      try {
+        this.onError(new MeshCoreAdapterError(
+          `O callback ${callbackName} lançou uma exceção.`,
+          "callback-error",
+          { callbackName, cause: error },
+        ));
+      } catch {
+        // Observability callbacks must not corrupt the serial transport.
+      }
+    }
+  }
+
+  runConnectionOperation(operation) {
+    const connection = this.requireConnection();
+    const generation = this.connectionGeneration;
+    const queue = this.operations;
+    return queue.run(async () => {
+      this.assertConnectionActive(connection, generation);
+      return operation(connection);
+    });
+  }
+
+  assertConnectionActive(connection, generation) {
+    if (this.connection !== connection || this.connectionGeneration !== generation) {
+      throw new MeshCoreAdapterError(
+        "A operação pertence a uma conexão anterior.",
+        "disconnected",
+      );
     }
   }
 
@@ -548,11 +618,22 @@ export class MeshCoreSerialAdapter {
     if (this.connection !== connection) {
       return;
     }
+    const transmission = this.activeTransmission;
+    transmission?.controller.abort();
+    if (this.activeTransmission === transmission) {
+      this.activeTransmission = null;
+    }
+    const oldOperations = this.operations;
     this.connection = null;
     this.channels = [];
     this.connectionGeneration += 1;
+    oldOperations.close(new MeshCoreAdapterError(
+      "A conexão do Companion expirou.",
+      "timeout",
+    ));
     this.operations = new SerialOperationQueue();
     this.messageDrainRequested = false;
+    this.messageDrainPromise = null;
     connection.off("disconnected", this.handleDisconnected);
     connection.off(this.constants.PushCodes.MsgWaiting, this.handleMessageWaiting);
     try {
@@ -564,8 +645,15 @@ export class MeshCoreSerialAdapter {
   }
 
   async readMessages() {
-    return this.operations.run(async () => {
-      const connection = this.requireConnection();
+    const connection = this.requireConnection();
+    const generation = this.connectionGeneration;
+    return this.readMessagesForConnection(connection, generation);
+  }
+
+  async readMessagesForConnection(connection, generation) {
+    const queue = this.operations;
+    return queue.run(async () => {
+      this.assertConnectionActive(connection, generation);
       const waitingMessages = await withTimeout(
         connection.getWaitingMessages(),
         this.operationTimeoutMs,
@@ -629,19 +717,31 @@ export class MeshCoreSerialAdapter {
     if (!this.connection) {
       return;
     }
-    this.activeTransmission?.controller.abort();
+    const transmission = this.activeTransmission;
+    transmission?.controller.abort();
+    if (this.activeTransmission === transmission) {
+      this.activeTransmission = null;
+    }
+    const oldOperations = this.operations;
     this.connection = null;
     this.channels = [];
     this.connectionGeneration += 1;
+    oldOperations.close(new MeshCoreAdapterError(
+      "A conexão do Companion foi encerrada.",
+      "disconnected",
+    ));
     this.operations = new SerialOperationQueue();
     this.messageDrainRequested = false;
+    this.messageDrainPromise = null;
     this.emitState("disconnected");
   }
 
-  handleOperationError(error) {
+  handleOperationError(error, connection = this.connection, generation = this.connectionGeneration) {
     this.onError(error);
-    if (error?.code === "timeout" && this.connection) {
-      void this.invalidateConnection(this.connection);
+    if (error?.code === "timeout"
+      && this.connection === connection
+      && this.connectionGeneration === generation) {
+      void this.invalidateConnection(connection);
     }
   }
 

@@ -16,6 +16,14 @@ const constants = {
   },
 };
 
+function deferred() {
+  let resolve;
+  const promise = new Promise((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
 class FakeConnection extends EventEmitter {
   constructor() {
     super();
@@ -25,7 +33,14 @@ class FakeConnection extends EventEmitter {
     this.waitingMessages = [];
     this.closed = false;
     this.errorCode = null;
+    this.emitError = false;
     this.hang = false;
+    this.dataGates = [];
+    this.textGates = [];
+    this.activity = [];
+    this.waitingBatches = [];
+    this.onGetWaitingMessages = null;
+    this.onDataStarted = null;
   }
 
   async sendChannelData(channelIdx, pathLen, path, dataType, payload) {
@@ -38,12 +53,19 @@ class FakeConnection extends EventEmitter {
       dataType,
       payload: [...payload],
     });
+    this.activity.push(`data:${payload[0]}`);
+    this.onDataStarted?.();
 
     if (this.hang) {
       return new Promise(() => {});
     }
 
-    if (this.errorCode !== null) {
+    const gate = this.dataGates.shift();
+    if (gate) {
+      await gate.promise;
+    }
+
+    if (this.emitError) {
       this.emit("err", { errCode: this.errorCode });
       this.activeCommands -= 1;
       throw new Error("companion rejected");
@@ -53,9 +75,20 @@ class FakeConnection extends EventEmitter {
     return {};
   }
 
+  async sendChannelTextMessage() {
+    this.activity.push("text");
+    const gate = this.textGates.shift();
+    if (gate) {
+      await gate.promise;
+    }
+  }
+
   async getWaitingMessages() {
-    const messages = this.waitingMessages;
+    const messages = this.waitingBatches.length
+      ? this.waitingBatches.shift()
+      : this.waitingMessages;
     this.waitingMessages = [];
+    this.onGetWaitingMessages?.(messages);
     return messages;
   }
 
@@ -71,6 +104,7 @@ function createAdapter(connection, events = [], options = {}) {
     onChannelData: (message) => events.push(message),
     ...options,
   });
+  connection.on(constants.PushCodes.MsgWaiting, adapter.handleMessageWaiting);
   return adapter;
 }
 
@@ -118,6 +152,7 @@ test("intercala drenagem entre fragmentos sem concorrência serial", async () =>
 test("preserva o código bruto de erro do Companion", async () => {
   const connection = new FakeConnection();
   connection.errorCode = 3;
+  connection.emitError = true;
   const adapter = createAdapter(connection);
 
   await assert.rejects(
@@ -129,6 +164,18 @@ test("preserva o código bruto de erro do Companion", async () => {
     },
   );
   assert.equal(connection.sentPackets.length, 1);
+});
+
+test("aceita o formato real de erro sem código detalhado", async () => {
+  const connection = new FakeConnection();
+  connection.errorCode = null;
+  connection.emitError = true;
+  const adapter = createAdapter(connection);
+
+  await assert.rejects(
+    adapter.sendBinaryPackets(1, [[1]], { interPacketDelayMs: 0 }),
+    (error) => error.code === "transmission-error",
+  );
 });
 
 test("cancelamento impede o envio dos próximos fragmentos", async () => {
@@ -180,4 +227,161 @@ test("timeout invalida a conexão e não inicia fragmentos posteriores", async (
   assert.equal(connection.closed, true);
   assert.equal(adapter.isConnected, false);
   assert.equal(states.at(-1), "timeout");
+});
+
+test("drena MsgWaiting enquanto o comando de TX está em execução", async () => {
+  const connection = new FakeConnection();
+  const gate = deferred();
+  const started = deferred();
+  connection.dataGates.push(gate);
+  const received = [];
+  const adapter = createAdapter(connection, received);
+  connection.waitingBatches.push([{
+    channelData: {
+      channelIdx: 1,
+      dataType: MESHCORE_DATA_TYPE_DEV,
+      data: new Uint8Array([8]),
+      pathLen: 1,
+      snr: 2,
+    },
+  }]);
+  connection.onDataStarted = () => {
+    connection.emit(constants.PushCodes.MsgWaiting);
+    started.resolve();
+  };
+
+  const sending = adapter.sendBinaryPackets(1, [[1], [2]], { interPacketDelayMs: 0 });
+  await started.promise;
+  gate.resolve();
+
+  await sending;
+  assert.equal(received.length, 1);
+  assert.equal(connection.maxActiveCommands, 1);
+});
+
+test("coalesce múltiplas notificações MsgWaiting", async () => {
+  const connection = new FakeConnection();
+  const adapter = createAdapter(connection);
+  let reads = 0;
+  connection.waitingBatches = [[], []];
+  connection.onGetWaitingMessages = () => {
+    reads += 1;
+  };
+
+  const first = adapter.requestMessageDrain();
+  connection.emit(constants.PushCodes.MsgWaiting);
+  connection.emit(constants.PushCodes.MsgWaiting);
+  await first;
+
+  assert.equal(reads, 2);
+});
+
+test("processa uma nova notificação recebida durante a drenagem", async () => {
+  const connection = new FakeConnection();
+  const adapter = createAdapter(connection);
+  let reads = 0;
+  connection.waitingBatches = [[], []];
+  connection.onGetWaitingMessages = () => {
+    reads += 1;
+    if (reads === 1) {
+      connection.emit(constants.PushCodes.MsgWaiting);
+    }
+  };
+
+  await adapter.requestMessageDrain();
+  assert.equal(reads, 2);
+});
+
+test("serializa texto entre fragmentos binários", async () => {
+  const connection = new FakeConnection();
+  const gate = deferred();
+  connection.dataGates.push(gate);
+  const adapter = createAdapter(connection);
+
+  const sending = adapter.sendBinaryPackets(1, [[1], [2]], { interPacketDelayMs: 0 });
+  await Promise.resolve();
+  const text = adapter.sendText(1, "controle");
+  gate.resolve();
+
+  await Promise.all([sending, text]);
+  assert.deepEqual(connection.activity, ["data:1", "text", "data:2"]);
+});
+
+test("operações enfileiradas não usam a conexão após reconexão", async () => {
+  const oldConnection = new FakeConnection();
+  const gate = deferred();
+  oldConnection.textGates.push(gate);
+  const adapter = createAdapter(oldConnection);
+
+  const first = adapter.sendText(1, "primeira");
+  const queued = adapter.sendText(1, "segunda");
+  await Promise.resolve();
+
+  await adapter.disconnect();
+  const newConnection = new FakeConnection();
+  adapter.connection = newConnection;
+  adapter.connectionGeneration += 1;
+
+  gate.resolve();
+  await first;
+  await assert.rejects(queued, (error) => error.code === "disconnected");
+
+  await adapter.sendText(1, "nova");
+  assert.deepEqual(oldConnection.activity, ["text"]);
+  assert.deepEqual(newConnection.activity, ["text"]);
+});
+
+test("callback com exceção não prende a transmissão", async () => {
+  const connection = new FakeConnection();
+  const callbackErrors = [];
+  const adapter = createAdapter(connection, [], {
+    onError: (error) => callbackErrors.push(error),
+  });
+
+  const result = await adapter.sendBinaryPackets(1, [[1]], {
+    interPacketDelayMs: 0,
+    onTransmissionState: () => {
+      throw new Error("observer failure");
+    },
+  });
+
+  assert.equal(result.state, "not-confirmed");
+  assert.equal(adapter.activeTransmission, null);
+  assert.equal(callbackErrors[0].code, "callback-error");
+});
+
+test("cancelamento antes do primeiro pacote não envia dados", async () => {
+  const connection = new FakeConnection();
+  const adapter = createAdapter(connection);
+  const controller = new AbortController();
+  controller.abort();
+
+  await assert.rejects(
+    adapter.sendBinaryPackets(1, [[1]], {
+      signal: controller.signal,
+      interPacketDelayMs: 0,
+    }),
+    (error) => error.code === "cancelled",
+  );
+  assert.equal(connection.sentPackets.length, 0);
+  assert.equal(adapter.activeTransmission, null);
+});
+
+test("distingue comandos enfileirados, iniciados e aceitos", async () => {
+  const connection = new FakeConnection();
+  const textGate = deferred();
+  connection.textGates.push(textGate);
+  const adapter = createAdapter(connection);
+  const text = adapter.sendText(1, "bloqueio");
+  await Promise.resolve();
+
+  const sending = adapter.sendBinaryPackets(1, [[4]], { interPacketDelayMs: 0 });
+  await Promise.resolve();
+  assert.equal(adapter.activeTransmission.queued, 1);
+  assert.equal(adapter.activeTransmission.submitted, 0);
+  assert.equal(adapter.activeTransmission.accepted, 0);
+
+  textGate.resolve();
+  await Promise.all([text, sending]);
+  assert.equal(adapter.activeTransmission, null);
 });
