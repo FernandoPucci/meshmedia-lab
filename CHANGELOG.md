@@ -18,6 +18,11 @@ do software ou do protocolo.
   cooperativo e invalidação da conexão em timeout.
 - Adicionado botão de cancelamento e diagnóstico que não confunde aceitação
   local com entrega fim a fim.
+- Filas e operações antigas agora são invalidadas por geração de conexão;
+  contadores distinguem comandos enfileirados, iniciados e aceitos.
+- Ampliada a cobertura para drenagem concorrente, notificações coalescidas,
+  texto durante TX, reconexão rápida, callbacks com exceção e cancelamento
+  anterior ao primeiro pacote.
 - ACK/NACK, retransmissão e route learning permanecem fora desta fase.
 
 ### Issue #65 — auditoria técnica da Fase 0

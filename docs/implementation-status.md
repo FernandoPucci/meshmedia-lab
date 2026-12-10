@@ -392,6 +392,12 @@ preserva o `errCode` bruto observado no evento de erro do Companion, suporta
 cancelamento cooperativo e invalida a conexão em timeout para evitar liberar a
 fila enquanto um comando físico ainda pode estar pendente.
 
+As operações serializadas são vinculadas à conexão e à geração em que foram
+criadas. Ao desconectar ou invalidar uma conexão, a fila antiga é fechada e
+operações pendentes não podem executar sobre uma reconexão. Os contadores
+`queued`, `submitted` e `accepted` representam, respectivamente, comando
+enfileirado, comando iniciado e resposta `OK` recebida.
+
 Os estados finais de envio local são aceitação pelo Companion,
 `not-confirmed`, cancelamento, desconexão ou falha. A implementação não declara
 entrega ao destinatário, não implementa ACK/NACK, retransmissão ou route
@@ -399,3 +405,6 @@ learning, e não altera MM1 v1.
 
 Testes específicos cobrem envio longo com drenagem simultânea, ausência de
 concorrência de comandos, código bruto de erro, cancelamento e desconexão.
+Também cobrem múltiplas notificações `MsgWaiting`, notificação durante
+drenagem, texto durante TX, reconexão rápida, exceções em callbacks e
+cancelamento antes do primeiro pacote.
