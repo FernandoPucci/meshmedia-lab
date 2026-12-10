@@ -43,6 +43,7 @@ const elements = {
   imageTransmissionMode: document.querySelector("#image-transmission-mode"),
   prepareImageButton: document.querySelector("#prepare-image-button"),
   sendImageButton: document.querySelector("#send-image-button"),
+  cancelImageButton: document.querySelector("#cancel-image-button"),
   imageStatus: document.querySelector("#image-status"),
   imageEncodedBytes: document.querySelector("#image-encoded-bytes"),
   imageMessageCount: document.querySelector("#image-message-count"),
@@ -164,6 +165,27 @@ function setImageProgress(sent, total) {
   elements.imageProgressBar.max = safeTotal || 1;
   elements.imageProgressBar.value = Math.min(sent, safeTotal);
   elements.imageProgressLabel.textContent = `${sent}/${safeTotal} (${percentage}%)`;
+}
+
+function handleImageTransmissionState(state) {
+  if (state.state === "submitting") {
+    setImageStatus("Submetendo fragmentos ao Companion…");
+  } else if (state.state === "not-confirmed") {
+    setImageStatus(
+      `Todos os ${state.accepted}/${state.total} fragmentos foram aceitos pelo Companion; `
+      + "a entrega ao destinatário não foi confirmada.",
+    );
+  } else if (state.state === "cancelled") {
+    setImageStatus(
+      `Transmissão cancelada após ${state.accepted}/${state.total} fragmentos aceitos.`,
+    );
+  } else if (state.state === "disconnected") {
+    setImageStatus("Transmissão interrompida: o Companion foi desconectado.");
+  } else if (state.state === "failed" || state.state === "timeout") {
+    setImageStatus(
+      `Transmissão falhou após ${state.accepted}/${state.total} fragmentos aceitos.`,
+    );
+  }
 }
 
 function displayReceivedImageMetadata(session) {
@@ -476,6 +498,7 @@ function updateControls() {
   elements.prepareImageButton.disabled = !sourceImage || preparingImage || sendingImage;
   elements.sendImageButton.disabled =
     !preparedImage || !connected || !hasChannel || preparingImage || sendingImage;
+  elements.cancelImageButton.disabled = !sendingImage;
 }
 
 function setConnectionState(state, details = {}) {
@@ -664,22 +687,33 @@ async function sendImage() {
   updateControls();
   try {
     await adapter.sendBinaryPackets(channelIdx, preparedImage.packets, {
-      onProgress: ({ sent, total }) => {
-        setImageProgress(sent, total);
-        setImageStatus(`Enviando imagem: ${sent}/${total} mensagem(ns) MM1…`);
+      onProgress: ({ accepted, total }) => {
+        setImageProgress(accepted, total);
+        setImageStatus(
+          `Aceitos pelo Companion: ${accepted}/${total} mensagem(ns) MM1…`,
+        );
       },
+      onTransmissionState: handleImageTransmissionState,
     });
-    setImageStatus(
-      `Imagem enviada: ${preparedImage.packet_count} mensagem(ns) no canal ${channel.name} (índice ${channelIdx}).`,
+    addActivity(
+      `Submissão concluída no canal ${channel.name} (índice ${channelIdx}); `
+      + "entrega não confirmada.",
     );
-    addActivity(`Imagem enviada no canal ${channel.name} (índice ${channelIdx}).`);
   } catch (error) {
     const message = formatConnectionError(error);
-    setImageStatus(`Falha no envio da imagem: ${message}`);
-    addActivity(`Falha no envio da imagem: ${message}`);
+    if (error?.code !== "cancelled" && error?.code !== "disconnected") {
+      setImageStatus(`Falha na submissão da imagem: ${message}`);
+    }
+    addActivity(`Falha na submissão da imagem: ${message}`);
   } finally {
     sendingImage = false;
     updateControls();
+  }
+}
+
+function cancelImage() {
+  if (adapter?.cancelTransmission()) {
+    addActivity("Cancelamento da transmissão solicitado.");
   }
 }
 
@@ -976,6 +1010,7 @@ elements.imageCodec.addEventListener("change", () => {
   element.addEventListener("change", () => invalidatePreparedImage());
 });
 elements.sendImageButton.addEventListener("click", () => void sendImage());
+elements.cancelImageButton.addEventListener("click", cancelImage);
 elements.channelSelect.addEventListener("change", () => {
   const channel = selectedChannel();
   elements.messageStatus.textContent = channel

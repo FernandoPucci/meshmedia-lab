@@ -6,6 +6,31 @@ do software ou do protocolo.
 
 ## [Unreleased]
 
+### Issue #65 — Fase 1: ciclo serial de envio e recepção
+
+- Timeouts de operações comuns (`sendText`, canais, nome do dispositivo e
+  `SELF_INFO`) agora invalidam a conexão física da geração correspondente,
+  rejeitam operações pendentes e aguardam o fechamento antes de reconectar.
+- Cada comando `sendChannelData()` agora ocupa a fila serial individualmente;
+  o intervalo baseline de 2 segundos ocorre fora da fila.
+- Mensagens pendentes podem ser drenadas entre fragmentos sem concorrência de
+  comandos incompatíveis.
+- Adicionados estados locais de submissão, aceitação pelo Companion,
+  cancelamento, desconexão, falha e entrega não confirmada.
+- Preservado o código bruto de erro do Companion e adicionados cancelamento
+  cooperativo e invalidação da conexão em timeout.
+- Adicionado botão de cancelamento e diagnóstico que não confunde aceitação
+  local com entrega fim a fim.
+- Filas e operações antigas agora são invalidadas por geração de conexão;
+  contadores distinguem comandos enfileirados, iniciados e aceitos.
+- Timeouts fecham a fila imediatamente antes de propagar o erro, impedindo que
+  uma operação pendente avance enquanto a promise subjacente ainda pode estar
+  ativa. A reconexão aguarda o fechamento da conexão anterior.
+- Ampliada a cobertura para drenagem concorrente, notificações coalescidas,
+  texto durante TX, reconexão rápida, callbacks com exceção e cancelamento
+  anterior ao primeiro pacote.
+- ACK/NACK, retransmissão e route learning permanecem fora desta fase.
+
 ### Issue #65 — auditoria técnica da Fase 0
 
 - Documentada a semântica de `sendChannelData()` como aceitação local do

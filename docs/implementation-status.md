@@ -74,6 +74,7 @@ que a capacidade existe.
 | Comparacao visual Issue #24 | Issue #24 | Especificado | Implementado | `benchmarks/issue24/viewer.py`, viewer local com nearest-neighbor |
 | WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/texto/imagem definida | Parcial | `web/` PoC `0.1.0` com Pyodide (`web/src/pyodide-codec.js`), codec/protocolo Python, preparação/estimativa MM1, tooltips de parâmetros, dados binários de canal, metadados da primeira mensagem, diagnóstico com data/hora, sessão/deduplicação (`web/src/incoming-image-session.js`) e reassemblagem após todos os fragmentos, referência numérica do canal selecionado, `SELF_INFO`/`SET_ADVERT_NAME`, Web Serial, canais e Docker Compose; sem hardware validado, FEC ou retransmissão |
 | Auditoria técnica da Issue #65 | Issue #65 / Fase 0 | Fatos, hipóteses e validações separados | Implementado documentalmente | `docs/issue-65-audit.md`; `sendChannelData()` confirma apenas resposta local, path completo não é exposto no recebimento e reverse-path permanece bloqueado |
+| Ciclo serial da Issue #65 | Issue #65 / Fase 1 | Envio e recepção intercalados, sem confirmação fim a fim | Implementado parcialmente | `web/src/meshcore-adapter.js` executa um comando por operação serial, drena mensagens entre fragmentos, preserva erro bruto e expõe estados locais; ACK/NACK, retransmissão e entrega confirmada continuam ausentes |
 
 ## Comportamento atual
 
@@ -381,3 +382,43 @@ com sucesso após a deduplicação. Uma fixture RGB332 `64x64` com os fragmentos
 `4` e `24` removidos gerou uma prévia parcial com `27/29` fragmentos. O teste
 browser não substitui o ensaio com duas placas, perdas ou limites de rádio
 reais.
+
+## Verificação da Fase 1 da Issue #65
+
+A WebApp passou a executar cada `sendChannelData()` como uma operação serial
+individual. O intervalo baseline de 2.000 ms ocorre fora da fila, permitindo que
+`MsgWaiting` agende `getWaitingMessages()` entre fragmentos. O adaptador também
+preserva o `errCode` bruto observado no evento de erro do Companion, suporta
+cancelamento cooperativo e invalida a conexão em timeout para evitar liberar a
+fila enquanto um comando físico ainda pode estar pendente.
+
+As operações serializadas são vinculadas à conexão e à geração em que foram
+criadas. Ao desconectar ou invalidar uma conexão, a fila antiga é fechada e
+operações pendentes não podem executar sobre uma reconexão. Os contadores
+`queued`, `submitted` e `accepted` representam, respectivamente, comando
+enfileirado, comando iniciado e resposta `OK` recebida.
+
+Em timeout, a fila é fechada no ponto em que a operação detecta o timeout,
+antes de propagar a falha ao coordenador. Isso impede que o encadeamento da
+fila avance uma operação pendente enquanto a promise subjacente do Companion
+ainda pode estar ativa. A conexão física é inutilizada e a próxima conexão
+aguarda o término do `close()` anterior. Callbacks de observabilidade são
+isolados: exceções em `onError`, `onStateChange`, `onMessage`,
+`onChannelData`, progresso ou estado não mascaram erros de transporte nem
+interrompem a limpeza.
+
+Esse mesmo tratamento é aplicado às operações comuns de canal, nome do
+dispositivo e leitura de `SELF_INFO`. A invalidação exige identidade e geração
+correspondentes; uma operação tardia de uma geração antiga não pode invalidar
+uma conexão estabelecida posteriormente.
+
+Os estados finais de envio local são aceitação pelo Companion,
+`not-confirmed`, cancelamento, desconexão ou falha. A implementação não declara
+entrega ao destinatário, não implementa ACK/NACK, retransmissão ou route
+learning, e não altera MM1 v1.
+
+Testes específicos cobrem envio longo com drenagem simultânea, ausência de
+concorrência de comandos, código bruto de erro, cancelamento e desconexão.
+Também cobrem múltiplas notificações `MsgWaiting`, notificação durante
+drenagem, texto durante TX, reconexão rápida, exceções em callbacks e
+cancelamento antes do primeiro pacote.
