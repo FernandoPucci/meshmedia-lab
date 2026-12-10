@@ -6,6 +6,7 @@ import {
   MeshCoreSerialAdapter,
   MESHCORE_DATA_TYPE_DEV,
 } from "../src/meshcore-adapter.js";
+import { TransmissionPacer, PACER_STRATEGIES } from "../src/transmission-pacer.js";
 
 const constants = {
   PushCodes: {
@@ -44,6 +45,7 @@ class FakeConnection extends EventEmitter {
     this.onDataStarted = null;
     this.onWaitingStarted = null;
     this.waitingGate = null;
+    this.waitingError = null;
     this.closeGate = null;
   }
 
@@ -95,6 +97,9 @@ class FakeConnection extends EventEmitter {
     this.onWaitingStarted?.();
     if (this.waitingGate) {
       await this.waitingGate.promise;
+    }
+    if (this.waitingError) {
+      throw this.waitingError;
     }
     const messages = this.waitingBatches.length
       ? this.waitingBatches.shift()
@@ -333,6 +338,57 @@ test("serializa texto entre fragmentos binários", async () => {
 
   await Promise.all([sending, text]);
   assert.deepEqual(connection.activity, ["data:1", "text", "data:2"]);
+});
+
+test("libera a fila serial durante o pacing entre fragmentos", async () => {
+  const connection = new FakeConnection();
+  const firstPacketStarted = deferred();
+  connection.onDataStarted = () => firstPacketStarted.resolve();
+  const adapter = createAdapter(connection);
+
+  const sending = adapter.sendBinaryPackets(1, [[1], [2]], {
+    interPacketDelayMs: 20,
+  });
+  await firstPacketStarted.promise;
+  const text = adapter.sendText(1, "durante pacing");
+  await text;
+  assert.deepEqual(connection.activity, ["data:1", "text"]);
+  await sending;
+  assert.deepEqual(connection.activity, ["data:1", "text", "data:2"]);
+});
+
+test("registra falha de drenagem sem substituir o erro original", async () => {
+  const connection = new FakeConnection();
+  const drainError = new Error("leitura interrompida");
+  connection.waitingError = drainError;
+  const observedErrors = [];
+  const adapter = createAdapter(connection, [], {
+    onError: (error) => observedErrors.push(error),
+  });
+  const pacer = new TransmissionPacer({
+    strategy: PACER_STRATEGIES.ADAPTIVE,
+    initialDelayMs: 1,
+    minDelayMs: 0,
+    maxDelayMs: 4_000,
+    jitterPercent: 0,
+    backoffFactor: 1.5,
+    stableWindow: 5,
+    maxConsecutiveErrors: 5,
+  });
+
+  const result = await adapter.sendBinaryPackets(1, [[1], [2]], {
+    pacer,
+    interPacketDelayMs: 0,
+    onProgress: ({ accepted }) => {
+      if (accepted === 1) {
+        adapter.requestMessageDrain();
+      }
+    },
+  });
+
+  assert.equal(result.accepted, 2);
+  assert.equal(result.pacing.currentDelayMs, 2);
+  assert.equal(observedErrors[0], drainError);
 });
 
 test("operações enfileiradas não usam a conexão após reconexão", async () => {

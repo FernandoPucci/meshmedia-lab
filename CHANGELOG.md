@@ -6,6 +6,29 @@ do software ou do protocolo.
 
 ## [Unreleased]
 
+### Issue #65 — revisão corretiva do Transmission Pacer
+
+- Código Companion `3` deixou de ser presumido como congestionamento: erros
+  `companion-error` permanecem não classificados, preservam `companionCode` e
+  não alteram o pacing.
+- `maxConsecutiveErrors` agora limita também novas adaptações após o limite;
+  sucesso ou reset reinicia o ciclo.
+- Falhas de `getWaitingMessages()` são identificadas contextualmente como
+  `drain-failed` sem substituir ou descartar o erro original.
+- A WebApp mantém `FIXED` como estratégia operacional padrão; `JITTER` e
+  `ADAPTIVE` permanecem disponíveis pela API interna do adaptador.
+
+### Issue #65 — Transmission Pacer
+
+- Adicionado `web/src/transmission-pacer.js` com estratégias `FIXED`, `JITTER`
+  e `ADAPTIVE`, validação de configuração, backoff limitado, recuperação
+  gradual, reset e diagnóstico local.
+- Integrado o pacing ao ciclo serial sem manter a fila bloqueada durante a
+  espera; a recepção e a drenagem `MsgWaiting` permanecem intercaladas.
+- Mantidos os estados locais de aceitação e a distinção explícita de que `OK`
+  do Companion não confirma entrega RF; ACK, retransmissão e confiabilidade
+  fim a fim permanecem fora do escopo.
+
 ### Issue #65 — Fase 1: ciclo serial de envio e recepção
 
 - Timeouts de operações comuns (`sendText`, canais, nome do dispositivo e

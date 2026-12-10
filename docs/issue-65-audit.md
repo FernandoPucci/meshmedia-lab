@@ -31,8 +31,8 @@ para a semântica do Companion e do pacote MeshCore.
 | Versão da biblioteca | URL fixa `@liamcottle/meshcore.js@1.15.1` e constante `MESHCORE_JS_VERSION` | A WebApp não usa uma versão flutuante |
 | Comando de envio | `sendChannelData()` monta `SEND_CHANNEL_DATA`, escreve canal, `pathLen`, path, `dataType` little-endian e payload | A API aceita rota explícita; a validade depende do firmware |
 | Retorno de envio | `sendChannelData()` resolve somente ao receber `OK` e rejeita ao receber `ERR` | `OK` confirma aceitação do comando, não entrega ao destino nem reconstrução |
-| Código detalhado de erro | `onErrResponse()` lê `errCode`, mas `sendChannelData()` usa callback sem argumento | A versão 1.15.1 descarta o código de erro para o chamador |
-| Erro de fila cheia | Companion documenta `ERR_CODE_TABLE_FULL = 3` para fila/tabela cheia | Deve ser tratado como congestionamento transitório, salvo o caso especial de payload 166–167 bytes |
+| Código detalhado de erro | `onErrResponse()` lê `errCode`, mas `sendChannelData()` usa callback sem argumento; o adaptador observa o evento bruto | A API de envio não entrega o código diretamente, mas o adaptador o preserva quando o evento está disponível |
+| Erro de fila cheia | Companion documenta `ERR_CODE_TABLE_FULL = 3`, mas a biblioteca/adaptador não distinguem todos os contextos | Código 3 permanece não classificado para o pacer; o código bruto é preservado e não gera backoff automático |
 | Limite de dados | `MAX_GROUP_DATA_LENGTH = 165`; 166–167 podem retornar `TABLE_FULL` apesar de serem rejeições permanentes | A WebApp deve continuar rejeitando acima de 165 bytes e nunca repetir cegamente `TABLE_FULL` |
 | Flood no envio | `pathLen = 0xff`, sem bytes de path | É flooding conforme o protocolo Companion |
 | Rota explícita no envio | `pathLen != 0xff` seguido dos bytes codificados do path | A API possui o parâmetro necessário para envio direto |
@@ -64,9 +64,10 @@ entregue.
 O firmware mantém uma fila de transmissão interna e pode retornar
 `ERR_CODE_TABLE_FULL` quando ela está cheia. Esse retorno também pode ocorrer
 para cargas de 166–167 bytes por uma inconsistência entre os limites da
-validação do frame e do rádio; esse caso é permanente e não deve ser tratado
-como retry. O adaptador atual não consegue distinguir os casos porque a
-biblioteca 1.15.1 não repassa `errCode`.
+validação do frame e do rádio; esse caso é permanente. Como a biblioteca 1.15.1
+e o adaptador não expõem contexto suficiente para distinguir os casos com
+segurança, o pacer trata todo erro `companion-error` como não classificado:
+preserva `companionCode`, não aplica backoff e não realiza retry.
 
 ## Rotas e reverse path
 
@@ -141,6 +142,8 @@ operações incompatíveis não concorrem no mesmo enlace.
 - Refatorar a operação serial antes de introduzir ACK/NACK.
 - Criar tratamento estruturado de erros; idealmente a integração deve preservar
   o `errCode` bruto da biblioteca/Companion.
+- Não usar automaticamente `ERR_CODE_TABLE_FULL` como sinal adaptativo até que
+  uma API/contexto confiável permita distinguir fila cheia de rejeição permanente.
 - Usar flooding como fallback e baseline enquanto não houver path completo
   comprovadamente utilizável.
 - Especificar MM1-RT sem reutilizar flags ou campos MM1 v1.
@@ -153,10 +156,11 @@ operações incompatíveis não concorrem no mesmo enlace.
 |---|---|
 | Versão e implementação de `sendChannelData()` | Confirmado em 1.15.1 |
 | Semântica do retorno local | Confirmada como resposta de comando, não entrega fim a fim |
-| Códigos de erro e fila cheia | Confirmados na documentação upstream; código detalhado é perdido pela biblioteca |
+| Códigos de erro e fila cheia | Código detalhado é preservado pelo adaptador, mas o contexto do código 3 é ambíguo e não é usado para adaptação |
 | Recepção, `pathLen` e SNR | Confirmados; path completo não é exposto |
 | Envio por rota explícita | Confirmado no comando/API, ainda sem validação RF |
 | Reverse path reutilizável | Bloqueado na API atual |
 | Concorrência serial | Limitação confirmada no desenho atual |
+| Falha de drenagem | Identificável no `catch` contextual de `requestMessageDrain()`; erro original permanece intacto e o sinal é apenas local |
 | Validação física | Pendente |
 

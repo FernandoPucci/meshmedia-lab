@@ -1,6 +1,11 @@
 import { SerialOperationQueue } from "./serial-operation-queue.js";
 import { normalizeDeviceName } from "./device-name.js";
 import { normalizeChannelIndex } from "./channel-reference.js";
+import {
+  PACER_STRATEGIES,
+  TransmissionPacer,
+  classifyTransmissionSignal,
+} from "./transmission-pacer.js";
 
 const MESHCORE_JS_VERSION = "1.15.1";
 const MESHCORE_MODULE_URL =
@@ -119,10 +124,12 @@ export class MeshCoreSerialAdapter {
     connection = null,
     constants = null,
     operationTimeoutMs = OPERATION_TIMEOUT_MS,
+    transmissionPacer = null,
   } = {}) {
     this.connection = connection;
     this.constants = constants;
     this.operationTimeoutMs = operationTimeoutMs;
+    this.transmissionPacer = transmissionPacer;
     this.channels = [];
     this.operations = new SerialOperationQueue();
     this.messageDrainPromise = null;
@@ -155,7 +162,12 @@ export class MeshCoreSerialAdapter {
       const generation = this.connectionGeneration;
       let drainPromise;
       drainPromise = this.drainRequestedMessages(connection, generation)
-        .catch((error) => this.handleOperationError(error, connection, generation))
+        .catch((error) => this.handleOperationError(
+          error,
+          connection,
+          generation,
+          "drain-failed",
+        ))
         .finally(() => {
           if (this.messageDrainPromise !== drainPromise) {
             return;
@@ -356,6 +368,10 @@ export class MeshCoreSerialAdapter {
     onProgress = () => {},
     onTransmissionState = () => {},
     interPacketDelayMs = IMAGE_PACKET_DELAY_MS,
+    pacingStrategy = PACER_STRATEGIES.FIXED,
+    pacingConfig = {},
+    random = Math.random,
+    pacer = null,
     signal = null,
   } = {}) {
     const normalizedChannelIdx = normalizeChannelIndex(channelIdx);
@@ -374,6 +390,14 @@ export class MeshCoreSerialAdapter {
         "invalid-packet-delay",
       );
     }
+    const transmissionPacer = pacer || this.transmissionPacer || new TransmissionPacer({
+      strategy: pacingStrategy,
+      initialDelayMs: interPacketDelayMs,
+      minDelayMs: pacingConfig.minDelayMs ?? Math.min(1_000, interPacketDelayMs),
+      maxDelayMs: pacingConfig.maxDelayMs ?? Math.max(10_000, interPacketDelayMs),
+      ...pacingConfig,
+      random,
+    });
     if (packets.some((packet) => packet.length > 165)) {
       throw new MeshCoreAdapterError(
         "Um pacote excede o limite de 165 bytes do MeshCore.",
@@ -411,6 +435,7 @@ export class MeshCoreSerialAdapter {
       accepted: 0,
       submitted: 0,
       startedAt: Date.now(),
+      pacer: transmissionPacer,
     };
     this.activeTransmission = transmission;
 
@@ -421,6 +446,7 @@ export class MeshCoreSerialAdapter {
         submitted: 0,
         accepted: 0,
         total: packets.length,
+        pacing: transmissionPacer.getDiagnostics(),
       }, "onTransmissionState");
 
       for (let index = 0; index < packets.length; index += 1) {
@@ -441,6 +467,7 @@ export class MeshCoreSerialAdapter {
               packets[index],
             );
           } catch (error) {
+            transmissionPacer.recordError(classifyTransmissionSignal(error));
             this.closeQueueOnTimeout(transmission.queue, error);
             throw error;
           }
@@ -461,10 +488,13 @@ export class MeshCoreSerialAdapter {
           accepted: transmission.accepted,
           total: packets.length,
           fragment: index,
+          pacing: transmissionPacer.getDiagnostics(),
         }, "onTransmissionState");
 
         if (index < packets.length - 1) {
-          await wait(interPacketDelayMs, controller.signal);
+          transmissionPacer.recordSuccess();
+          const appliedDelayMs = transmissionPacer.getDelay();
+          await wait(appliedDelayMs, controller.signal);
           // Give a pending MsgWaiting drain a chance to enter the queue before
           // submitting the next fragment.
           await Promise.resolve();
@@ -483,6 +513,7 @@ export class MeshCoreSerialAdapter {
         total: packets.length,
         startedAt: transmission.startedAt,
         completedAt: Date.now(),
+        pacing: transmissionPacer.getDiagnostics(),
       };
       this.notifyTransmissionCallback(onTransmissionState, result, "onTransmissionState");
       return result;
@@ -788,8 +819,17 @@ export class MeshCoreSerialAdapter {
     this.emitState("disconnected");
   }
 
-  handleOperationError(error, connection = this.connection, generation = this.connectionGeneration) {
+  handleOperationError(
+    error,
+    connection = this.connection,
+    generation = this.connectionGeneration,
+    signal = null,
+  ) {
     this.notifyObserver(this.onError, error, "onError");
+    if (this.activeTransmission?.connection === connection
+      && this.activeTransmission.generation === generation) {
+      this.activeTransmission.pacer.recordError(signal || classifyTransmissionSignal(error));
+    }
     if (error?.code === "timeout"
       && this.connection === connection
       && this.connectionGeneration === generation) {

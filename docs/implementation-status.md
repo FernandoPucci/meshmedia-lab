@@ -74,7 +74,8 @@ que a capacidade existe.
 | Comparacao visual Issue #24 | Issue #24 | Especificado | Implementado | `benchmarks/issue24/viewer.py`, viewer local com nearest-neighbor |
 | WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/texto/imagem definida | Parcial | `web/` PoC `0.1.0` com Pyodide (`web/src/pyodide-codec.js`), codec/protocolo Python, preparação/estimativa MM1, tooltips de parâmetros, dados binários de canal, metadados da primeira mensagem, diagnóstico com data/hora, sessão/deduplicação (`web/src/incoming-image-session.js`) e reassemblagem após todos os fragmentos, referência numérica do canal selecionado, `SELF_INFO`/`SET_ADVERT_NAME`, Web Serial, canais e Docker Compose; sem hardware validado, FEC ou retransmissão |
 | Auditoria técnica da Issue #65 | Issue #65 / Fase 0 | Fatos, hipóteses e validações separados | Implementado documentalmente | `docs/issue-65-audit.md`; `sendChannelData()` confirma apenas resposta local, path completo não é exposto no recebimento e reverse-path permanece bloqueado |
-| Ciclo serial da Issue #65 | Issue #65 / Fase 1 | Envio e recepção intercalados, sem confirmação fim a fim | Implementado parcialmente | `web/src/meshcore-adapter.js` executa um comando por operação serial, drena mensagens entre fragmentos, preserva erro bruto e expõe estados locais; ACK/NACK, retransmissão e entrega confirmada continuam ausentes |
+| Transmission Pacer da Issue #65 | Issue #65 / Fase 1 | FIXED, JITTER e ADAPTIVE com sinais locais conservadores | Implementado | `web/src/transmission-pacer.js`, `web/test/transmission-pacer.test.js`; sem dependência de ACK ou entrega remota |
+| Ciclo serial da Issue #65 | Issue #65 / Fase 1 | Envio, recepção e pacing intercalados, sem confirmação fim a fim | Implementado parcialmente | `web/src/meshcore-adapter.js`, `web/src/serial-operation-queue.js` e `web/src/transmission-pacer.js`; ACK/NACK, retransmissão e entrega confirmada continuam ausentes |
 
 ## Comportamento atual
 
@@ -406,6 +407,22 @@ aguarda o término do `close()` anterior. Callbacks de observabilidade são
 isolados: exceções em `onError`, `onStateChange`, `onMessage`,
 `onChannelData`, progresso ou estado não mascaram erros de transporte nem
 interrompem a limpeza.
+
+### Transmission Pacer
+
+O `TransmissionPacer` oferece `FIXED`, `JITTER` e `ADAPTIVE`, com defaults
+ experimentais de 2.000 ms inicial, limites de 1.000–10.000 ms, jitter de 20%,
+ backoff 1,5, recuperação 0,9, janela estável de 5 e máximo de 5 erros
+ consecutivos. O modo adaptativo reage apenas a timeout e falha contextual de
+ drenagem. Erros `companion-error`, inclusive o código 3 ambíguo, são não
+ classificados: preservam o código bruto para diagnóstico, mas não alteram o
+ intervalo. Não classifica erros permanentes ou de configuração como
+ congestionamento. Seus dados são observabilidade local, não métricas de entrega
+ RF. A aceitação `OK` permanece local e os estados continuam
+`queued`, `submitted`, `accepted` e `not-confirmed`.
+
+A validação física, o atraso de ACK e os fragmentos confirmados pelo destino
+continuam futuros; o pacer não cria dependência desses sinais.
 
 Esse mesmo tratamento é aplicado às operações comuns de canal, nome do
 dispositivo e leitura de `SELF_INFO`. A invalidação exige identidade e geração

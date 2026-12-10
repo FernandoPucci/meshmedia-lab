@@ -5,7 +5,7 @@
 - **Abordagem:** Specification-Driven Development (SDD)
 - **Objetivo:** Desenvolver um protocolo eficiente para transmissão de imagens e, futuramente, áudio através de redes MeshCore/LoRa.
 - **Nome do protocolo:** MM1 (MeshMedia v1)
-- **Revisão do SDD:** 0.9.2-draft
+- **Revisão do SDD:** 0.9.3-draft
 - **Versão da implementação de referência:** 0.1.0
 - **Versão do protocolo binário:** 1
 - **Conformidade:** Parcial
@@ -27,7 +27,7 @@ O projeto usa tres identificadores independentes:
 |---|---|
 | Versao do software | Evolucao do pacote Python e de sua API. Atualmente `0.1.0`. |
 | Versao do protocolo | Compatibilidade do formato binario transportado. Atualmente `1`. |
-| Revisao do SDD | Evolucao dos requisitos, decisoes e propostas. Atualmente `0.9.0-draft`. |
+| Revisao do SDD | Evolucao dos requisitos, decisoes e propostas. Atualmente `0.9.3-draft`. |
 
 Uma alteracao editorial nao altera a versao do software nem a versao do
 protocolo. Uma alteracao incompativel no formato ou no significado dos pacotes
@@ -550,6 +550,18 @@ O caminho legado do MVP descarta pacotes invalidos e exige todos os fragmentos
 para concluir a imagem. O modo FEC experimental opt-in pode recuperar erasures
 dentro dos limites do algoritmo e exige RX atualizado.
 
+Na WebApp, o `Transmission Pacer` controla somente o intervalo entre operações
+seriais. Ele usa sinais locais observáveis (timeout e falha contextual de
+drenagem) para backoff limitado no modo adaptativo. Erros Companion não
+classificados, erros permanentes, de configuração e desconexões não geram
+recuperação automática. A resposta `OK`
+do Companion continua significando aceitação local, não entrega RF.
+`maxConsecutiveErrors` é um limite rígido de adaptações: após ser atingido,
+novos sinais transitórios não aumentam o intervalo até um sucesso ou reset.
+
+ACK, atraso de ACK e fragmentos confirmados pelo destino são sinais futuros; o
+pacer não depende deles e não decide retransmissões.
+
 Existem diferentes estratégias para lidar com perda ou corrupção de pacotes.
 
 ## 9.1 Sem retransmissão
@@ -882,6 +894,14 @@ Responsável por:
 - Gerenciar buffers.
 - Simular transmissão.
 
+### Transmission Pacer
+
+Componente independente da WebApp, do codec, do protocolo MM1 e da fila serial.
+Calcula o intervalo entre operações, aplica jitter e, no modo `ADAPTIVE`,
+ajusta gradualmente o intervalo com backoff limitado e recuperação após uma
+janela de estabilidade. O pacing ocorre fora da seção crítica da fila serial:
+não bloqueia a fila nem impede a recepção/drenagem de mensagens.
+
 ### Channel Simulator
 
 Responsável por:
@@ -966,6 +986,11 @@ Uma decisão arquitetural importante será manter os componentes independentes.
 ```
 
 O receptor deverá possuir arquitetura inversa.
+
+Na WebApp, o `Transmission Pacer` fica entre o adaptador e o ciclo de envio:
+`sendChannelData()` é aguardado e concluído antes do intervalo, enquanto cada
+comando ocupa a fila serial individualmente. Durante a espera, a fila pode
+executar drenagens e outras operações compatíveis.
 
 Essa separação permitirá:
 
@@ -1077,9 +1102,17 @@ O transmissor e o receptor poderão ser aplicações independentes.
 
 Também poderá existir uma aplicação integrada com ambos os modos.
 
-# 17. Integração futura com MeshCore
+# 17. Integração MeshCore via Companion
 
-**Status atual: PLANEJADA; nenhum adaptador MeshCore esta implementado.**
+**Status atual: integração serial WebApp/Companion parcialmente implementada;
+validação física, entrega fim a fim e transporte confiável continuam futuras.**
+
+A WebApp já usa `@liamcottle/meshcore.js` por Web Serial para operações binárias
+de envio e recepção. O ciclo local distingue `queued`, `submitted`, `accepted` e
+`not-confirmed`; `accepted` é somente a resposta local `OK` do Companion.
+O `Transmission Pacer` controla o espaçamento entre comandos sem modificar os
+bytes MM1. Isso não confirma entrega ao destino, não implementa ACK/NACK,
+retransmissão ou reverse-path.
 
 Os limites e formatos do transporte externo estao documentados em
 [`docs/meshcore-reference.md`](../docs/meshcore-reference.md), com referencias
@@ -1437,9 +1470,11 @@ Possível sequência:
 
 Ou outra estratégia de refinamento.
 
-## Fase 9 — Integração MeshCore (PLANEJADA; NAO INICIADA)
+## Fase 9 — Integração MeshCore (PARCIAL; validação física pendente)
 
-Desenvolver Transport Adapter.
+O adaptador Web Serial/Companion, envio e recepção binários e o pacing local
+foram implementados parcialmente na WebApp. A integração abaixo ainda exige
+hardware identificado e não deve ser tratada como implementada:
 
 Testar:
 
@@ -1452,6 +1487,9 @@ Testar:
 - SNR.
 - Perda.
 - Latência.
+- Entrega fim a fim e sinais de ACK.
+
+Atraso de ACK e fragmentos confirmados pelo destino permanecem sinais futuros.
 
 ## Fase 10 — Firmware customizado (PLANEJADA; NAO INICIADA)
 
@@ -1570,6 +1608,10 @@ O sistema deverá funcionar mesmo com:
 - Reordenação.
 - Interrupções.
 
+O pacing adaptativo deve reagir somente a sinais locais identificáveis, com
+backoff limitado e recuperação gradual; não deve converter aceitação local em
+entrega nem introduzir retransmissão implícita.
+
 ## 23.7 Progressividade
 
 Sempre que possível, o receptor deverá ser capaz de produzir uma representação útil antes da recepção completa.
@@ -1674,6 +1716,8 @@ Precisaremos investigar:
 - É possível transmitir refinamentos progressivos?
 - Como implementar buffers no firmware?
 - Como transportar payload binário através das interfaces MeshCore existentes?
+- Qual será a forma futura de expor atraso de ACK e fragmentos confirmados pelo
+  destino sem acoplar esses sinais ao pacer atual?
 - Para um canal privado, `GRP_DATA` deve ser preferido a `TXT_MSG` ou ambos
   precisam ser comparados no firmware identificado?
 - Será necessário customizar o firmware?
@@ -1793,7 +1837,17 @@ A interface TX deverá permitir:
    adaptador. Exibir pelo menos tamanho codificado e quantidade estimada de
    mensagens; distinguir estimativas de medições reais.
 8. Solicitar confirmação e iniciar a transmissão, apresentando progresso,
-   contadores e erros.
+    contadores e erros.
+
+O ciclo de envio usa o `Transmission Pacer`, configurável pelas estratégias
+`FIXED`, `JITTER` e `ADAPTIVE`. Os defaults experimentais são intervalo inicial
+de 2 s, limites de 1–10 s, jitter de 20%, backoff 1,5, recuperação 0,9,
+janela estável de 5 operações e máximo de 5 erros consecutivos. O pacer expõe
+intervalo atual/aplicado, motivo, erros consecutivos e estabilidade para
+diagnóstico. O intervalo ocorre fora da fila serial e não impede recepção.
+Nesta etapa, a UI não expõe esses parâmetros: `FIXED` é o comportamento
+operacional padrão; `JITTER` e `ADAPTIVE` permanecem exercitáveis pela API
+interna do adaptador e pelos testes, sem misturar pacing à configuração MM1.
 
 A estimativa não deve usar apenas uma fórmula aproximada baseada na resolução:
 deve executar o caminho de preparação/codificação e considerar os limites
@@ -1967,6 +2021,12 @@ Depois de conectar, a estação receptora deve drenar uma vez a fila já existen
 do Companion, além de continuar respondendo a `MsgWaiting`. Assim, fragmentos
 recebidos antes da conclusão do handshake não dependem de uma nova notificação
 para iniciar a reassemblagem.
+
+Entre fragmentos, o adaptador aguarda a conclusão do comando atual, libera a
+fila serial durante o pacing e continua processando `MsgWaiting`. Estados locais
+distinguem `queued`, `submitted`, `accepted` e `not-confirmed`; nenhum estado
+`delivered` é produzido. A entrega fim a fim e os ACKs permanecem fora desta
+etapa.
 
 As notificações `MsgWaiting` devem ser coalescidas enquanto uma drenagem estiver
 em andamento. Ao terminar uma drenagem, uma nova solicitação pendente deve ser
