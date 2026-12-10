@@ -93,7 +93,10 @@ entrega não foi confirmada.
 Se um comando serial exceder o timeout, a conexão daquela geração é
 invalidada, as operações pendentes são rejeitadas e uma reconexão aguarda o
 encerramento da conexão anterior. Isso evita sobrepor comandos enquanto uma
-promise antiga do Companion ainda pode estar pendente.
+promise antiga do Companion ainda pode estar pendente. A mesma regra vale para
+envio de texto, leitura de canais, alteração do nome e leitura de
+`SELF_INFO`; a aceitação local nunca é convertida em confirmação de entrega
+fim a fim.
 FEC e retransmissão seletiva ainda não estão habilitados. A transmissão
 progressiva tiled funciona no caminho local serializado, mas não foi validada
 em hardware MeshCore.

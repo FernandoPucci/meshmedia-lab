@@ -359,6 +359,40 @@ test("operações enfileiradas não usam a conexão após reconexão", async () 
   assert.deepEqual(newConnection.activity, ["text"]);
 });
 
+test("timeout em sendText invalida a conexão e rejeita a operação pendente", async () => {
+  const connection = new FakeConnection();
+  connection.textGates.push(deferred());
+  const adapter = createAdapter(connection, [], { operationTimeoutMs: 5 });
+
+  const first = adapter.sendText(1, "bloqueada");
+  await Promise.resolve();
+  const pending = adapter.sendText(1, "pendente");
+
+  await assert.rejects(first, (error) => error.code === "timeout");
+  await assert.rejects(pending, (error) => error.code === "timeout");
+  assert.equal(adapter.isConnected, false);
+  assert.deepEqual(connection.activity, ["text"]);
+});
+
+test("operação antiga não invalida conexão nova após reconexão", async () => {
+  const oldConnection = new FakeConnection();
+  oldConnection.textGates.push(deferred());
+  const adapter = createAdapter(oldConnection, [], { operationTimeoutMs: 5 });
+  const oldOperation = adapter.sendText(1, "antiga");
+  await Promise.resolve();
+
+  await adapter.disconnect();
+  const newConnection = new FakeConnection();
+  adapter.connection = newConnection;
+  adapter.connectionGeneration += 1;
+
+  await assert.rejects(oldOperation, (error) => error.code === "timeout");
+  assert.equal(adapter.connection, newConnection);
+  assert.equal(adapter.isConnected, true);
+  await adapter.sendText(1, "nova");
+  assert.deepEqual(newConnection.activity, ["text"]);
+});
+
 test("callback com exceção não prende a transmissão", async () => {
   const connection = new FakeConnection();
   const callbackErrors = [];

@@ -497,7 +497,7 @@ export class MeshCoreSerialAdapter {
       }
 
       if (transmissionError.code === "timeout") {
-        await this.invalidateConnection(connection);
+        await this.invalidateConnection(connection, transmission.generation);
       }
 
       if (this.connection !== connection && transmissionError.code === "cancelled") {
@@ -565,10 +565,18 @@ export class MeshCoreSerialAdapter {
       try {
         return await operation(connection);
       } catch (error) {
-        this.closeQueueOnTimeout(queue, error);
+        await this.handleSerialOperationError(error, connection, generation, queue);
         throw error;
       }
     });
+  }
+
+  async handleSerialOperationError(error, connection, generation, queue) {
+    if (error?.code !== "timeout") {
+      return;
+    }
+    queue.close(error);
+    await this.invalidateConnection(connection, generation);
   }
 
   closeQueueOnTimeout(queue, error) {
@@ -640,8 +648,8 @@ export class MeshCoreSerialAdapter {
     return true;
   }
 
-  async invalidateConnection(connection) {
-    if (this.connection !== connection) {
+  async invalidateConnection(connection, generation = this.connectionGeneration) {
+    if (this.connection !== connection || this.connectionGeneration !== generation) {
       return;
     }
     const transmission = this.activeTransmission;
@@ -700,7 +708,7 @@ export class MeshCoreSerialAdapter {
           "A leitura das mensagens pendentes demorou mais que o esperado.",
         );
       } catch (error) {
-        this.closeQueueOnTimeout(queue, error);
+        await this.handleSerialOperationError(error, connection, generation, queue);
         throw error;
       }
       const channelMessages = [];
@@ -785,7 +793,7 @@ export class MeshCoreSerialAdapter {
     if (error?.code === "timeout"
       && this.connection === connection
       && this.connectionGeneration === generation) {
-      void this.invalidateConnection(connection);
+      void this.invalidateConnection(connection, generation);
     }
   }
 

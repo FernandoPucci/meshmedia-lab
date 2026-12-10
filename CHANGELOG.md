@@ -8,6 +8,9 @@ do software ou do protocolo.
 
 ### Issue #65 — Fase 1: ciclo serial de envio e recepção
 
+- Timeouts de operações comuns (`sendText`, canais, nome do dispositivo e
+  `SELF_INFO`) agora invalidam a conexão física da geração correspondente,
+  rejeitam operações pendentes e aguardam o fechamento antes de reconectar.
 - Cada comando `sendChannelData()` agora ocupa a fila serial individualmente;
   o intervalo baseline de 2 segundos ocorre fora da fila.
 - Mensagens pendentes podem ser drenadas entre fragmentos sem concorrência de

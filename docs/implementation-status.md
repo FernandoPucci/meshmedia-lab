@@ -407,6 +407,11 @@ isolados: exceções em `onError`, `onStateChange`, `onMessage`,
 `onChannelData`, progresso ou estado não mascaram erros de transporte nem
 interrompem a limpeza.
 
+Esse mesmo tratamento é aplicado às operações comuns de canal, nome do
+dispositivo e leitura de `SELF_INFO`. A invalidação exige identidade e geração
+correspondentes; uma operação tardia de uma geração antiga não pode invalidar
+uma conexão estabelecida posteriormente.
+
 Os estados finais de envio local são aceitação pelo Companion,
 `not-confirmed`, cancelamento, desconexão ou falha. A implementação não declara
 entrega ao destinatário, não implementa ACK/NACK, retransmissão ou route
