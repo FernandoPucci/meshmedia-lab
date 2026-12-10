@@ -38,8 +38,8 @@ export function classifyTransmissionSignal(error) {
   if (error?.code === "timeout") {
     return "timeout";
   }
-  if (error?.code === "companion-error" && error.companionCode === 3) {
-    return "companion-queue-full";
+  if (error?.code === "companion-error") {
+    return "companion-unclassified";
   }
   if (error?.code === "drain-failed") {
     return "drain-failed";
@@ -165,8 +165,12 @@ export class TransmissionPacer {
 
   recordError(signal = "permanent") {
     if (this.strategy !== PACER_STRATEGIES.ADAPTIVE
-      || !["timeout", "companion-queue-full", "drain-failed"].includes(signal)) {
+      || !["timeout", "drain-failed"].includes(signal)) {
       this.lastChangeReason = `ignored-error:${signal}`;
+      return this.getDiagnostics();
+    }
+    if (this.consecutiveErrors >= this.config.maxConsecutiveErrors) {
+      this.lastChangeReason = `error-limit-reached:${signal}`;
       return this.getDiagnostics();
     }
     this.consecutiveErrors = Math.min(

@@ -551,10 +551,13 @@ para concluir a imagem. O modo FEC experimental opt-in pode recuperar erasures
 dentro dos limites do algoritmo e exige RX atualizado.
 
 Na WebApp, o `Transmission Pacer` controla somente o intervalo entre operações
-seriais. Ele usa sinais locais observáveis (timeout, fila cheia identificável e
-falha de drenagem) para backoff limitado no modo adaptativo. Erros permanentes,
-de configuração e desconexões não geram recuperação automática. A resposta `OK`
+seriais. Ele usa sinais locais observáveis (timeout e falha contextual de
+drenagem) para backoff limitado no modo adaptativo. Erros Companion não
+classificados, erros permanentes, de configuração e desconexões não geram
+recuperação automática. A resposta `OK`
 do Companion continua significando aceitação local, não entrega RF.
+`maxConsecutiveErrors` é um limite rígido de adaptações: após ser atingido,
+novos sinais transitórios não aumentam o intervalo até um sucesso ou reset.
 
 ACK, atraso de ACK e fragmentos confirmados pelo destino são sinais futuros; o
 pacer não depende deles e não decide retransmissões.
@@ -1842,6 +1845,9 @@ de 2 s, limites de 1–10 s, jitter de 20%, backoff 1,5, recuperação 0,9,
 janela estável de 5 operações e máximo de 5 erros consecutivos. O pacer expõe
 intervalo atual/aplicado, motivo, erros consecutivos e estabilidade para
 diagnóstico. O intervalo ocorre fora da fila serial e não impede recepção.
+Nesta etapa, a UI não expõe esses parâmetros: `FIXED` é o comportamento
+operacional padrão; `JITTER` e `ADAPTIVE` permanecem exercitáveis pela API
+interna do adaptador e pelos testes, sem misturar pacing à configuração MM1.
 
 A estimativa não deve usar apenas uma fórmula aproximada baseada na resolução:
 deve executar o caminho de preparação/codificação e considerar os limites

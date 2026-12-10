@@ -162,7 +162,12 @@ export class MeshCoreSerialAdapter {
       const generation = this.connectionGeneration;
       let drainPromise;
       drainPromise = this.drainRequestedMessages(connection, generation)
-        .catch((error) => this.handleOperationError(error, connection, generation))
+        .catch((error) => this.handleOperationError(
+          error,
+          connection,
+          generation,
+          "drain-failed",
+        ))
         .finally(() => {
           if (this.messageDrainPromise !== drainPromise) {
             return;
@@ -814,11 +819,16 @@ export class MeshCoreSerialAdapter {
     this.emitState("disconnected");
   }
 
-  handleOperationError(error, connection = this.connection, generation = this.connectionGeneration) {
+  handleOperationError(
+    error,
+    connection = this.connection,
+    generation = this.connectionGeneration,
+    signal = null,
+  ) {
     this.notifyObserver(this.onError, error, "onError");
     if (this.activeTransmission?.connection === connection
       && this.activeTransmission.generation === generation) {
-      this.activeTransmission.pacer.recordError(classifyTransmissionSignal(error));
+      this.activeTransmission.pacer.recordError(signal || classifyTransmissionSignal(error));
     }
     if (error?.code === "timeout"
       && this.connection === connection

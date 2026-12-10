@@ -57,8 +57,11 @@ codec.
 - `simulation` injeta as condicoes de um canal sem alterar o protocolo.
 - `application` coordena os componentes, sem implementar seus detalhes.
 - `Transmission Pacer` calcula o intervalo entre operações seriais, aplica
-  jitter e adapta gradualmente o intervalo a sinais locais observáveis. Ele não
-  conhece DOM, MeshCore, MM1, CRC, codec ou o estado interno da fila.
+  jitter e adapta gradualmente o intervalo a sinais locais observáveis
+  (timeout e falha contextual de drenagem). Erros Companion não classificados
+  não geram backoff; `maxConsecutiveErrors` limita novas adaptações até sucesso
+  ou reset. Ele não conhece DOM, MeshCore, MM1, CRC, codec ou o estado interno
+  da fila.
 - `apps/local` fornece executaveis de validacao, sem ser parte do codec.
 - O codec RGB332 aprovado usa o envelope MM1 v1 existente; o harness UDP
   experimental continua disponivel apenas para validacao local separada.

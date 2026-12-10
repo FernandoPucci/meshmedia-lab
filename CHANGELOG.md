@@ -6,6 +6,18 @@ do software ou do protocolo.
 
 ## [Unreleased]
 
+### Issue #65 — revisão corretiva do Transmission Pacer
+
+- Código Companion `3` deixou de ser presumido como congestionamento: erros
+  `companion-error` permanecem não classificados, preservam `companionCode` e
+  não alteram o pacing.
+- `maxConsecutiveErrors` agora limita também novas adaptações após o limite;
+  sucesso ou reset reinicia o ciclo.
+- Falhas de `getWaitingMessages()` são identificadas contextualmente como
+  `drain-failed` sem substituir ou descartar o erro original.
+- A WebApp mantém `FIXED` como estratégia operacional padrão; `JITTER` e
+  `ADAPTIVE` permanecem disponíveis pela API interna do adaptador.
+
 ### Issue #65 — Transmission Pacer
 
 - Adicionado `web/src/transmission-pacer.js` com estratégias `FIXED`, `JITTER`
