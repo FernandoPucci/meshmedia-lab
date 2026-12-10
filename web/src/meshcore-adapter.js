@@ -11,15 +11,23 @@ const FLOOD_PATH_LENGTH = 0xff;
 export const MESHCORE_DATA_TYPE_DEV = 0xffff;
 export const IMAGE_PACKET_DELAY_MS = 2_000;
 
-const { Constants, WebSerialConnection } = await import(MESHCORE_MODULE_URL);
+let meshCoreModulePromise = null;
+
+async function loadMeshCoreModule() {
+  if (!meshCoreModulePromise) {
+    meshCoreModulePromise = import(MESHCORE_MODULE_URL);
+  }
+  return meshCoreModulePromise;
+}
 
 export { MESHCORE_JS_VERSION, MESHCORE_MODULE_URL };
 
 export class MeshCoreAdapterError extends Error {
-  constructor(message, code = "adapter-error") {
+  constructor(message, code = "adapter-error", details = {}) {
     super(message);
     this.name = "MeshCoreAdapterError";
     this.code = code;
+    Object.assign(this, details);
   }
 }
 
@@ -39,9 +47,26 @@ async function withTimeout(operation, timeoutMs, timeoutMessage) {
   }
 }
 
-function wait(milliseconds) {
-  return new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
+function wait(milliseconds, signal) {
+  if (signal?.aborted) {
+    return Promise.reject(
+      new MeshCoreAdapterError("A transmissão foi cancelada.", "cancelled"),
+    );
+  }
+
+  return new Promise((resolve, reject) => {
+    let timer;
+    const onAbort = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      reject(new MeshCoreAdapterError("A transmissão foi cancelada.", "cancelled"));
+    };
+
+    timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, milliseconds);
+    signal?.addEventListener("abort", onAbort, { once: true });
   });
 }
 
@@ -91,12 +116,17 @@ export class MeshCoreSerialAdapter {
     onChannelData = () => {},
     onStateChange = () => {},
     onError = () => {},
+    connection = null,
+    constants = null,
   } = {}) {
-    this.connection = null;
+    this.connection = connection;
+    this.constants = constants;
     this.channels = [];
     this.operations = new SerialOperationQueue();
     this.messageDrainPromise = null;
     this.messageDrainRequested = false;
+    this.connectionGeneration = 0;
+    this.activeTransmission = null;
     this.onMessage = onMessage;
     this.onChannelData = onChannelData;
     this.onStateChange = onStateChange;
@@ -141,7 +171,9 @@ export class MeshCoreSerialAdapter {
     this.emitState("connecting");
     let connection = null;
     try {
-      connection = await WebSerialConnection.open();
+      const meshCoreModule = await loadMeshCoreModule();
+      this.constants = meshCoreModule.Constants;
+      connection = await meshCoreModule.WebSerialConnection.open();
       if (!connection) {
         throw new MeshCoreAdapterError(
           "A seleção da porta USB foi cancelada.",
@@ -150,15 +182,18 @@ export class MeshCoreSerialAdapter {
       }
 
       this.connection = connection;
+      this.connectionGeneration += 1;
       connection.on("disconnected", this.handleDisconnected);
       await waitForConnected(connection);
-      connection.on(Constants.PushCodes.MsgWaiting, this.handleMessageWaiting);
+      connection.on(this.constants.PushCodes.MsgWaiting, this.handleMessageWaiting);
       this.emitState("connected");
       return this.connectionDetails();
     } catch (error) {
       if (connection) {
         connection.off("disconnected", this.handleDisconnected);
-        connection.off(Constants.PushCodes.MsgWaiting, this.handleMessageWaiting);
+        if (this.constants?.PushCodes?.MsgWaiting !== undefined) {
+          connection.off(this.constants.PushCodes.MsgWaiting, this.handleMessageWaiting);
+        }
         try {
           await connection.close();
         } catch {
@@ -167,6 +202,7 @@ export class MeshCoreSerialAdapter {
       }
       this.connection = null;
       this.channels = [];
+      this.connectionGeneration += 1;
       this.operations = new SerialOperationQueue();
       this.messageDrainRequested = false;
       this.emitState("error", { error });
@@ -181,12 +217,14 @@ export class MeshCoreSerialAdapter {
       return;
     }
 
+    this.activeTransmission?.controller.abort();
     this.connection = null;
     this.channels = [];
+    this.connectionGeneration += 1;
     this.operations = new SerialOperationQueue();
     this.messageDrainRequested = false;
     connection.off("disconnected", this.handleDisconnected);
-    connection.off(Constants.PushCodes.MsgWaiting, this.handleMessageWaiting);
+    connection.off(this.constants.PushCodes.MsgWaiting, this.handleMessageWaiting);
     try {
       await connection.close();
     } finally {
@@ -286,7 +324,9 @@ export class MeshCoreSerialAdapter {
   async sendBinaryPackets(channelIdx, packets, {
     dataType = MESHCORE_DATA_TYPE_DEV,
     onProgress = () => {},
+    onTransmissionState = () => {},
     interPacketDelayMs = IMAGE_PACKET_DELAY_MS,
+    signal = null,
   } = {}) {
     const normalizedChannelIdx = normalizeChannelIndex(channelIdx);
     if (normalizedChannelIdx === null) {
@@ -311,38 +351,212 @@ export class MeshCoreSerialAdapter {
       );
     }
 
-    return this.operations.run(async () => {
-      const connection = this.requireConnection();
-      if (typeof connection.sendChannelData !== "function") {
-        throw new MeshCoreAdapterError(
-          "Esta versão do Companion não oferece dados binários de canal.",
-          "unsupported-command",
-        );
-      }
+    const connection = this.requireConnection();
+    if (typeof connection.sendChannelData !== "function") {
+      throw new MeshCoreAdapterError(
+        "Esta versão do Companion não oferece dados binários de canal.",
+        "unsupported-command",
+      );
+    }
 
+    if (this.activeTransmission) {
+      throw new MeshCoreAdapterError(
+        "Já existe uma transmissão de imagem em andamento.",
+        "transmission-busy",
+      );
+    }
+
+    const controller = new AbortController();
+    const abortExternalSignal = () => controller.abort();
+    signal?.addEventListener("abort", abortExternalSignal, { once: true });
+    if (signal?.aborted) {
+      controller.abort();
+    }
+    const transmission = {
+      controller,
+      connection,
+      generation: this.connectionGeneration,
+      accepted: 0,
+      submitted: 0,
+      startedAt: Date.now(),
+    };
+    this.activeTransmission = transmission;
+    onTransmissionState({
+      state: "submitting",
+      submitted: 0,
+      accepted: 0,
+      total: packets.length,
+    });
+
+    try {
       for (let index = 0; index < packets.length; index += 1) {
-        await withTimeout(
-          connection.sendChannelData(
+        this.assertTransmissionActive(transmission);
+        transmission.submitted += 1;
+
+        // Only the command occupies the serial queue. The pacing interval is
+        // deliberately outside the queue so message drains can run between
+        // image packets.
+        await this.operations.run(async () => {
+          this.assertTransmissionActive(transmission);
+          await this.sendChannelDataCommand(
+            connection,
             normalizedChannelIdx,
-            FLOOD_PATH_LENGTH,
-            new Uint8Array(),
             dataType,
-            new Uint8Array(packets[index]),
-          ),
-          OPERATION_TIMEOUT_MS,
-          "O Companion não confirmou o envio do pacote de imagem.",
-        );
+            packets[index],
+          );
+        });
+
+        transmission.accepted += 1;
         onProgress({
-          sent: index + 1,
+          sent: transmission.accepted,
+          submitted: transmission.submitted,
+          accepted: transmission.accepted,
           total: packets.length,
         });
+        onTransmissionState({
+          state: "accepted-local",
+          submitted: transmission.submitted,
+          accepted: transmission.accepted,
+          total: packets.length,
+          fragment: index,
+        });
+
         if (index < packets.length - 1) {
-          await wait(interPacketDelayMs);
+          await wait(interPacketDelayMs, controller.signal);
+          // Give a pending MsgWaiting drain a chance to enter the queue before
+          // submitting the next fragment.
+          await Promise.resolve();
+          if (this.messageDrainPromise) {
+            await this.messageDrainPromise;
+          }
         }
       }
 
-      return packets.length;
-    });
+      const result = {
+        state: "not-confirmed",
+        deliveryConfirmed: false,
+        submitted: transmission.submitted,
+        accepted: transmission.accepted,
+        total: packets.length,
+        startedAt: transmission.startedAt,
+        completedAt: Date.now(),
+      };
+      onTransmissionState(result);
+      return result;
+    } catch (error) {
+      let transmissionError = error;
+      if (!(error instanceof MeshCoreAdapterError)) {
+        transmissionError = new MeshCoreAdapterError(
+          "Falha ao transmitir pacote pelo Companion.",
+          "transmission-error",
+          { cause: error },
+        );
+      }
+
+      if (transmissionError.code === "timeout") {
+        await this.invalidateConnection(connection);
+      }
+
+      if (this.connection !== connection && transmissionError.code === "cancelled") {
+        transmissionError = new MeshCoreAdapterError(
+          "A conexão do Companion foi encerrada durante a transmissão.",
+          "disconnected",
+          { cause: transmissionError },
+        );
+      }
+      const state = this.connection !== connection
+        ? "disconnected"
+        : transmissionError.code === "cancelled"
+          ? "cancelled"
+          : "failed";
+      onTransmissionState({
+        state,
+        deliveryConfirmed: false,
+        submitted: transmission.submitted,
+        accepted: transmission.accepted,
+        total: packets.length,
+        error: transmissionError,
+      });
+      throw transmissionError;
+    } finally {
+      signal?.removeEventListener("abort", abortExternalSignal);
+      if (this.activeTransmission === transmission) {
+        this.activeTransmission = null;
+      }
+    }
+  }
+
+  async sendChannelDataCommand(connection, channelIdx, dataType, packet) {
+    let companionCode = null;
+    const onCompanionError = ({ errCode }) => {
+      companionCode = Number.isInteger(errCode) ? errCode : null;
+    };
+    connection.on(this.constants.ResponseCodes.Err, onCompanionError);
+
+    try {
+      await withTimeout(
+        connection.sendChannelData(
+          channelIdx,
+          FLOOD_PATH_LENGTH,
+          new Uint8Array(),
+          dataType,
+          new Uint8Array(packet),
+        ),
+        OPERATION_TIMEOUT_MS,
+        "O Companion não confirmou a aceitação do pacote de imagem.",
+      );
+    } catch (error) {
+      if (companionCode !== null) {
+        throw new MeshCoreAdapterError(
+          `O Companion rejeitou o pacote de imagem (código ${companionCode}).`,
+          "companion-error",
+          { companionCode, cause: error },
+        );
+      }
+      throw error;
+    } finally {
+      connection.off(this.constants.ResponseCodes.Err, onCompanionError);
+    }
+  }
+
+  assertTransmissionActive(transmission) {
+    if (this.connection !== transmission.connection
+      || this.connectionGeneration !== transmission.generation) {
+      throw new MeshCoreAdapterError(
+        "A conexão do Companion foi encerrada durante a transmissão.",
+        "disconnected",
+      );
+    }
+    if (transmission.controller.signal.aborted) {
+      throw new MeshCoreAdapterError("A transmissão foi cancelada.", "cancelled");
+    }
+  }
+
+  cancelTransmission() {
+    if (!this.activeTransmission) {
+      return false;
+    }
+    this.activeTransmission.controller.abort();
+    return true;
+  }
+
+  async invalidateConnection(connection) {
+    if (this.connection !== connection) {
+      return;
+    }
+    this.connection = null;
+    this.channels = [];
+    this.connectionGeneration += 1;
+    this.operations = new SerialOperationQueue();
+    this.messageDrainRequested = false;
+    connection.off("disconnected", this.handleDisconnected);
+    connection.off(this.constants.PushCodes.MsgWaiting, this.handleMessageWaiting);
+    try {
+      await connection.close();
+    } catch {
+      // The connection is already considered unusable after a timeout.
+    }
+    this.emitState("error");
   }
 
   async readMessages() {
@@ -411,8 +625,10 @@ export class MeshCoreSerialAdapter {
     if (!this.connection) {
       return;
     }
+    this.activeTransmission?.controller.abort();
     this.connection = null;
     this.channels = [];
+    this.connectionGeneration += 1;
     this.operations = new SerialOperationQueue();
     this.messageDrainRequested = false;
     this.emitState("disconnected");
@@ -420,6 +636,9 @@ export class MeshCoreSerialAdapter {
 
   handleOperationError(error) {
     this.onError(error);
+    if (error?.code === "timeout" && this.connection) {
+      void this.invalidateConnection(this.connection);
+    }
   }
 
   emitState(status, extra = {}) {
