@@ -6,6 +6,17 @@ do software ou do protocolo.
 
 ## [Unreleased]
 
+### Issue #65 — auditoria técnica da Fase 0
+
+- Documentada a semântica de `sendChannelData()` como aceitação local do
+  Companion, sem confirmação de entrega fim a fim.
+- Confirmados os limites de `GRP_DATA`, `ERR_CODE_TABLE_FULL`, a semântica
+  direcional de `pathLen` e a ausência dos bytes do caminho nos frames recebidos.
+- Bloqueado o reverse-path learning na API atual, sem simular rotas a partir de
+  `pathLen`.
+- Registradas as limitações da fila serial, hipóteses pendentes e ensaios que
+  exigem hardware em `docs/issue-65-audit.md`.
+
 ### Auditoria Issue #60
 
 - Corrigido o encoder RLE para produzir o vetor canônico misto definido pela
