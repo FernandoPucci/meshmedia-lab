@@ -1856,10 +1856,10 @@ Nesta etapa, a UI não expõe esses parâmetros: `FIXED` é o comportamento
 operacional padrão; `JITTER` e `ADAPTIVE` permanecem exercitáveis pela API
 interna do adaptador e pelos testes, sem misturar pacing à configuração MM1.
 
-Na recepção, `pathLen=0xff` informa rota direta sem quantidade de saltos; os
+Na recepção, `pathLen=0xff` informa rota direta sem quantidade de hashes; os
 demais valores carregam a quantidade codificada de hashes do caminho. A UI
 mostra essa quantidade apenas quando os fragmentos concordam e, nos demais
-casos, mostra `Saltos: não informado`. Os hashes e a rota completa não são
+casos, mostra `Hashes de caminho: não informado`. Os hashes e a rota completa não são
 expostos pelo Companion.
 
 A estimativa não deve usar apenas uma fórmula aproximada baseada na resolução:

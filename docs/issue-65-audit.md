@@ -164,7 +164,7 @@ operações incompatíveis não concorrem no mesmo enlace.
 | Falha de drenagem | Identificável no `catch` contextual de `requestMessageDrain()`; erro original permanece intacto e o sinal é apenas local |
 | Validação física | Pendente |
 
-## ACK de imagem e saltos
+## ACK de imagem e hashes de caminho
 
 A versão `@liamcottle/meshcore.js@1.15.1` expõe `SendConfirmed` (`0x82`) com
 `ackCode` e `roundTrip`, mas esse push corresponde a mensagens diretas que
@@ -183,5 +183,5 @@ direta; os demais valores codificam tamanho e quantidade de hashes do caminho
 (bits superiores e inferiores). A WebApp exibe a quantidade codificada de
 hashes apenas quando todos os fragmentos da imagem concordam; não exibe os
 hashes nem chama esse dado de rota completa. Para rota direta, formato inválido
-ou fragmentos com valores diferentes, mostra **Saltos: não informado**.
+ou fragmentos com valores diferentes, mostra **Hashes de caminho: não informado**.
 

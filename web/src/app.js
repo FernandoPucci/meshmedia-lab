@@ -79,7 +79,7 @@ const elements = {
   receivedImageFirstPacket: document.querySelector("#received-image-first-packet"),
   receivedImageFirstFragment: document.querySelector("#received-image-first-fragment"),
   receivedImageLastPacket: document.querySelector("#received-image-last-packet"),
-  receivedImageHops: document.querySelector("#received-image-hops"),
+  receivedImagePathHashes: document.querySelector("#received-image-path-hashes"),
   messageForm: document.querySelector("#message-form"),
   messageInput: document.querySelector("#message-input"),
   sendButton: document.querySelector("#send-button"),
@@ -180,7 +180,7 @@ function handleImageTransmissionState(state) {
     elements.imageAckElapsed.textContent = "—";
   } else if (state.state === DELIVERY_STATES.ACCEPTED_LOCAL) {
     elements.imageDeliveryStatus.textContent = "Aceito pelo Companion";
-    elements.imageAckStatus.textContent = "Aguardando ACK de destino";
+    elements.imageAckStatus.textContent = "ACK de destino não disponível para GRP_DATA";
   } else if (state.state === DELIVERY_STATES.NOT_CONFIRMED) {
     setImageStatus(
       `Todos os ${state.accepted}/${state.total} fragmentos foram aceitos pelo Companion; `
@@ -233,8 +233,8 @@ function displayReceivedImageMetadata(session) {
     : "Ainda não recebido";
   elements.receivedImageLastPacket.textContent =
     formatDateTime(session.lastReceivedAt);
-  elements.receivedImageHops.textContent = session.pathInfo.reliable
-    ? `${session.pathInfo.hops} (hashes de caminho)`
+  elements.receivedImagePathHashes.textContent = session.pathInfo.reliable
+    ? String(session.pathInfo.pathHashCount)
     : "não informado";
   elements.receivedImageMetadata.hidden = false;
 }

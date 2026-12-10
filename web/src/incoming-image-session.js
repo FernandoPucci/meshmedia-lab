@@ -96,7 +96,6 @@ export function recordIncomingImagePacket(
         route: "unknown",
         pathHashCount: null,
         pathHashSize: null,
-        hops: null,
         reliable: false,
         reason: "os fragmentos da imagem têm informações de caminho diferentes",
       };

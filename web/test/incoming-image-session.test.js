@@ -135,5 +135,5 @@ test("invalidates hop information when fragments report different paths", () => 
   });
 
   assert.equal(session.pathInfo.reliable, false);
-  assert.equal(session.pathInfo.hops, null);
+  assert.equal(session.pathInfo.pathHashCount, null);
 });

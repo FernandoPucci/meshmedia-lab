@@ -425,9 +425,9 @@ O `TransmissionPacer` oferece `FIXED`, `JITTER` e `ADAPTIVE`, com defaults
 A validação física, o atraso de ACK e os fragmentos confirmados pelo destino
 continuam futuros; o pacer não cria dependência desses sinais.
 
-A interface distingue `Enviando`, `Aceito pelo Companion`, `Aguardando ACK` e
-`Entrega não confirmada`, mas não apresenta `ACK recebido` para imagens porque
-o Companion não fornece esse sinal para `GRP_DATA`. O campo de saltos mostra
+A interface distingue `Enviando`, `Aceito pelo Companion` e `Entrega não
+confirmada`, mas não apresenta `ACK recebido` para imagens porque
+o Companion não fornece esse sinal para `GRP_DATA`. O campo de hashes de caminho mostra
 somente a quantidade codificada de hashes de caminho quando consistente entre
 os fragmentos; não representa os repetidores individuais nem uma rota completa.
 
