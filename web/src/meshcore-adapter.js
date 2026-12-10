@@ -118,9 +118,11 @@ export class MeshCoreSerialAdapter {
     onError = () => {},
     connection = null,
     constants = null,
+    operationTimeoutMs = OPERATION_TIMEOUT_MS,
   } = {}) {
     this.connection = connection;
     this.constants = constants;
+    this.operationTimeoutMs = operationTimeoutMs;
     this.channels = [];
     this.operations = new SerialOperationQueue();
     this.messageDrainPromise = null;
@@ -237,7 +239,7 @@ export class MeshCoreSerialAdapter {
       const connection = this.requireConnection();
       const channels = await withTimeout(
         connection.getChannels(),
-        OPERATION_TIMEOUT_MS,
+        this.operationTimeoutMs,
         "A leitura dos canais demorou mais que o esperado.",
       );
 
@@ -272,7 +274,7 @@ export class MeshCoreSerialAdapter {
       const connection = this.requireConnection();
       await withTimeout(
         connection.sendChannelTextMessage(normalizedChannelIdx, text.trim()),
-        OPERATION_TIMEOUT_MS,
+        this.operationTimeoutMs,
         "O Companion não confirmou o envio da mensagem.",
       );
     });
@@ -296,7 +298,7 @@ export class MeshCoreSerialAdapter {
       }
       await withTimeout(
         connection.setAdvertName(normalizedName),
-        OPERATION_TIMEOUT_MS,
+        this.operationTimeoutMs,
         "O Companion não confirmou a alteração do nome.",
       );
       return normalizedName;
@@ -314,7 +316,7 @@ export class MeshCoreSerialAdapter {
       }
       const selfInfo = await withTimeout(
         connection.getSelfInfo(),
-        OPERATION_TIMEOUT_MS,
+        this.operationTimeoutMs,
         "A leitura do nome do aparelho demorou mais que o esperado.",
       );
       return typeof selfInfo?.name === "string" ? selfInfo.name.trim() : "";
@@ -504,7 +506,7 @@ export class MeshCoreSerialAdapter {
           dataType,
           new Uint8Array(packet),
         ),
-        OPERATION_TIMEOUT_MS,
+        this.operationTimeoutMs,
         "O Companion não confirmou a aceitação do pacote de imagem.",
       );
     } catch (error) {
@@ -566,7 +568,7 @@ export class MeshCoreSerialAdapter {
       const connection = this.requireConnection();
       const waitingMessages = await withTimeout(
         connection.getWaitingMessages(),
-        OPERATION_TIMEOUT_MS,
+        this.operationTimeoutMs,
         "A leitura das mensagens pendentes demorou mais que o esperado.",
       );
       const channelMessages = [];

@@ -25,6 +25,7 @@ class FakeConnection extends EventEmitter {
     this.waitingMessages = [];
     this.closed = false;
     this.errorCode = null;
+    this.hang = false;
   }
 
   async sendChannelData(channelIdx, pathLen, path, dataType, payload) {
@@ -37,6 +38,10 @@ class FakeConnection extends EventEmitter {
       dataType,
       payload: [...payload],
     });
+
+    if (this.hang) {
+      return new Promise(() => {});
+    }
 
     if (this.errorCode !== null) {
       this.emit("err", { errCode: this.errorCode });
@@ -59,11 +64,12 @@ class FakeConnection extends EventEmitter {
   }
 }
 
-function createAdapter(connection, events = []) {
+function createAdapter(connection, events = [], options = {}) {
   const adapter = new MeshCoreSerialAdapter({
     connection,
     constants,
     onChannelData: (message) => events.push(message),
+    ...options,
   });
   return adapter;
 }
@@ -154,4 +160,24 @@ test("desconexão durante a transmissão não produz sucesso tardio", async () =
   await assert.rejects(sending, (error) => error.code === "disconnected");
   assert.equal(adapter.isConnected, false);
   assert.equal(states.at(-1), "disconnected");
+});
+
+test("timeout invalida a conexão e não inicia fragmentos posteriores", async () => {
+  const connection = new FakeConnection();
+  connection.hang = true;
+  const adapter = createAdapter(connection, [], { operationTimeoutMs: 5 });
+  const states = [];
+
+  await assert.rejects(
+    adapter.sendBinaryPackets(1, [[1], [2]], {
+      interPacketDelayMs: 0,
+      onTransmissionState: ({ state }) => states.push(state),
+    }),
+    (error) => error.code === "timeout",
+  );
+
+  assert.equal(connection.sentPackets.length, 1);
+  assert.equal(connection.closed, true);
+  assert.equal(adapter.isConnected, false);
+  assert.equal(states.at(-1), "timeout");
 });
