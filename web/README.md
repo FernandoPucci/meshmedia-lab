@@ -82,9 +82,13 @@ O payload MM1 é limitado a `144` bytes para manter o pacote completo dentro do
 limite de `165` bytes de dados de canal MeshCore. O transporte usa
 `data_type=0xFFFF`. A primeira preparação pode demorar mais porque baixa e
 inicializa o Pyodide; a execução posterior usa o runtime em cache do navegador.
-O envio aguarda 2 segundos entre pacotes e mostra o contador/barra de progresso;
-isso reduz a concorrência com a fila de transmissão do Companion, mas não
-substitui retransmissão nem confirma entrega pelo rádio.
+ O envio aguarda 2 segundos entre pacotes e mostra quantos fragmentos foram
+ aceitos pelo Companion. O intervalo é mantido como baseline experimental e
+ ocorre fora da operação serial de cada comando, permitindo drenar mensagens
+ recebidas entre fragmentos. O botão **Cancelar envio** interrompe os próximos
+ fragmentos. A aceitação pelo Companion não substitui retransmissão nem
+ confirma entrega pelo rádio; ao final, a interface informa explicitamente que a
+ entrega não foi confirmada.
 FEC e retransmissão seletiva ainda não estão habilitados. A transmissão
 progressiva tiled funciona no caminho local serializado, mas não foi validada
 em hardware MeshCore.

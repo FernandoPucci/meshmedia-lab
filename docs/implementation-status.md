@@ -74,6 +74,7 @@ que a capacidade existe.
 | Comparacao visual Issue #24 | Issue #24 | Especificado | Implementado | `benchmarks/issue24/viewer.py`, viewer local com nearest-neighbor |
 | WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/texto/imagem definida | Parcial | `web/` PoC `0.1.0` com Pyodide (`web/src/pyodide-codec.js`), codec/protocolo Python, preparação/estimativa MM1, tooltips de parâmetros, dados binários de canal, metadados da primeira mensagem, diagnóstico com data/hora, sessão/deduplicação (`web/src/incoming-image-session.js`) e reassemblagem após todos os fragmentos, referência numérica do canal selecionado, `SELF_INFO`/`SET_ADVERT_NAME`, Web Serial, canais e Docker Compose; sem hardware validado, FEC ou retransmissão |
 | Auditoria técnica da Issue #65 | Issue #65 / Fase 0 | Fatos, hipóteses e validações separados | Implementado documentalmente | `docs/issue-65-audit.md`; `sendChannelData()` confirma apenas resposta local, path completo não é exposto no recebimento e reverse-path permanece bloqueado |
+| Ciclo serial da Issue #65 | Issue #65 / Fase 1 | Envio e recepção intercalados, sem confirmação fim a fim | Implementado parcialmente | `web/src/meshcore-adapter.js` executa um comando por operação serial, drena mensagens entre fragmentos, preserva erro bruto e expõe estados locais; ACK/NACK, retransmissão e entrega confirmada continuam ausentes |
 
 ## Comportamento atual
 
@@ -381,3 +382,20 @@ com sucesso após a deduplicação. Uma fixture RGB332 `64x64` com os fragmentos
 `4` e `24` removidos gerou uma prévia parcial com `27/29` fragmentos. O teste
 browser não substitui o ensaio com duas placas, perdas ou limites de rádio
 reais.
+
+## Verificação da Fase 1 da Issue #65
+
+A WebApp passou a executar cada `sendChannelData()` como uma operação serial
+individual. O intervalo baseline de 2.000 ms ocorre fora da fila, permitindo que
+`MsgWaiting` agende `getWaitingMessages()` entre fragmentos. O adaptador também
+preserva o `errCode` bruto observado no evento de erro do Companion, suporta
+cancelamento cooperativo e invalida a conexão em timeout para evitar liberar a
+fila enquanto um comando físico ainda pode estar pendente.
+
+Os estados finais de envio local são aceitação pelo Companion,
+`not-confirmed`, cancelamento, desconexão ou falha. A implementação não declara
+entrega ao destinatário, não implementa ACK/NACK, retransmissão ou route
+learning, e não altera MM1 v1.
+
+Testes específicos cobrem envio longo com drenagem simultânea, ausência de
+concorrência de comandos, código bruto de erro, cancelamento e desconexão.

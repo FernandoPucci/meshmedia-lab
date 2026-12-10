@@ -464,11 +464,13 @@ export class MeshCoreSerialAdapter {
           { cause: transmissionError },
         );
       }
-      const state = this.connection !== connection
-        ? "disconnected"
-        : transmissionError.code === "cancelled"
-          ? "cancelled"
-          : "failed";
+      const state = transmissionError.code === "timeout"
+        ? "timeout"
+        : this.connection !== connection
+          ? "disconnected"
+          : transmissionError.code === "cancelled"
+            ? "cancelled"
+            : "failed";
       onTransmissionState({
         state,
         deliveryConfirmed: false,
