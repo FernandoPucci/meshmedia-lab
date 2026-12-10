@@ -62,6 +62,8 @@ test("keeps first-packet metadata and counts unique fragments", () => {
   assert.equal(session.channelIdx, 4);
   assert.equal(session.dataType, 0xffff);
   assert.equal(session.pathLen, 0xff);
+  assert.equal(session.pathInfo.reliable, false);
+  assert.equal(session.pathInfo.route, "direct");
   assert.equal(session.snr, 8.25);
   assert.equal(session.lastReceivedAt, secondReceivedAt);
   assert.deepEqual(getMissingIncomingImageFragments(session), [0, 2]);
@@ -115,4 +117,23 @@ test("rejects inconsistent metadata from a packet in the same image", () => {
     }),
     /metadados de imagem diferentes/,
   );
+});
+
+test("invalidates hop information when fragments report different paths", () => {
+  const session = createIncomingImageSession({
+    channelIdx: 0,
+    inspection: inspection(0),
+    receivedAt: new Date(),
+    pathLen: 0x01,
+  });
+
+  recordIncomingImagePacket(session, {
+    rawPacket: [1],
+    inspection: inspection(1),
+    receivedAt: new Date(),
+    pathLen: 0x02,
+  });
+
+  assert.equal(session.pathInfo.reliable, false);
+  assert.equal(session.pathInfo.pathHashCount, null);
 });

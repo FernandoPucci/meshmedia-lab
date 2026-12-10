@@ -45,6 +45,7 @@ codec.
 | WebApp PoC serial/texto | `web/` |
 | Fila de operações Web Serial | `web/src/serial-operation-queue.js` |
 | Transmission Pacer | `web/src/transmission-pacer.js` |
+| Estado de entrega e caminho recebido | `web/src/meshcore-delivery.js` |
 | Referência numérica de canal WebApp | `web/src/channel-reference.js` |
 | Sessão de recepção de imagem WebApp | `web/src/incoming-image-session.js` |
 | Runtime browser do codec/MM1 | `web/src/pyodide-codec.js` |
@@ -364,6 +365,14 @@ serial termina antes do intervalo; a fila fica livre durante a espera e a
 recepção continua sendo drenada entre fragmentos. A UI acompanha aceitação
 local com contador e barra de progresso; esse intervalo não é codificado nos
 pacotes e não representa entrega RF.
+
+A WebApp exibe separadamente envio, aceitação local pelo Companion e entrega
+não confirmada. O `SendConfirmed` da biblioteca não é usado como ACK de imagem:
+ele é associado pelo Companion a mensagens diretas, enquanto os fragmentos
+usam `GRP_DATA` sem identidade/timestamp de aplicação. Assim, não há estado
+`ACK recebido` para imagens nem tempo até ACK calculado. A recepção exibe a
+quantidade codificada de hashes de caminho somente quando consistente entre os
+fragmentos; `pathLen=0xff` e valores inválidos resultam em `não informado`.
 
 O topo da interface também exibe um campo editável para o nome do usuário,
 incluindo Unicode e emoticons, com confirmação explícita por `OK`. Até a

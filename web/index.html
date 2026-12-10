@@ -271,6 +271,20 @@
         <p id="image-status" class="status-text" role="status" aria-live="polite">
           Escolha uma imagem para preparar a transmissão.
         </p>
+        <dl class="facts image-delivery-facts">
+          <div>
+            <dt>Estado da entrega</dt>
+            <dd id="image-delivery-status">—</dd>
+          </div>
+          <div>
+            <dt>ACK do destinatário</dt>
+            <dd id="image-ack-status">Não disponível para GRP_DATA</dd>
+          </div>
+          <div>
+            <dt>Tempo até ACK</dt>
+            <dd id="image-ack-elapsed">—</dd>
+          </div>
+        </dl>
         <div class="image-progress" aria-live="polite">
           <progress id="image-progress-bar" class="image-progress-bar" max="1" value="0"></progress>
           <output id="image-progress-label">0/0</output>
@@ -398,6 +412,10 @@
             <div>
               <dt title="Data e hora locais do pacote mais recente observado para esta imagem.">Último pacote</dt>
               <dd id="received-image-last-packet">—</dd>
+            </div>
+            <div>
+              <dt title="Quantidade codificada de hashes de caminho no campo pathLen recebido. Os hashes e a rota completa não são expostos pelo Companion.">Hashes de caminho</dt>
+              <dd id="received-image-path-hashes">não informado</dd>
             </div>
           </dl>
         </div>
