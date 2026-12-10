@@ -34,6 +34,7 @@ class FakeConnection extends EventEmitter {
     this.closed = false;
     this.errorCode = null;
     this.emitError = false;
+    this.rejectSend = false;
     this.hang = false;
     this.dataGates = [];
     this.textGates = [];
@@ -41,6 +42,9 @@ class FakeConnection extends EventEmitter {
     this.waitingBatches = [];
     this.onGetWaitingMessages = null;
     this.onDataStarted = null;
+    this.onWaitingStarted = null;
+    this.waitingGate = null;
+    this.closeGate = null;
   }
 
   async sendChannelData(channelIdx, pathLen, path, dataType, payload) {
@@ -70,6 +74,10 @@ class FakeConnection extends EventEmitter {
       this.activeCommands -= 1;
       throw new Error("companion rejected");
     }
+    if (this.rejectSend) {
+      this.activeCommands -= 1;
+      throw new Error("send failed without companion event");
+    }
 
     this.activeCommands -= 1;
     return {};
@@ -84,6 +92,10 @@ class FakeConnection extends EventEmitter {
   }
 
   async getWaitingMessages() {
+    this.onWaitingStarted?.();
+    if (this.waitingGate) {
+      await this.waitingGate.promise;
+    }
     const messages = this.waitingBatches.length
       ? this.waitingBatches.shift()
       : this.waitingMessages;
@@ -93,6 +105,9 @@ class FakeConnection extends EventEmitter {
   }
 
   async close() {
+    if (this.closeGate) {
+      await this.closeGate.promise;
+    }
     this.closed = true;
   }
 }
@@ -227,6 +242,19 @@ test("timeout invalida a conexão e não inicia fragmentos posteriores", async (
   assert.equal(connection.closed, true);
   assert.equal(adapter.isConnected, false);
   assert.equal(states.at(-1), "timeout");
+  assert.equal(connection.listenerCount(constants.ResponseCodes.Err), 0);
+});
+
+test("preserva erro sem evento ERR sem inventar companionCode", async () => {
+  const connection = new FakeConnection();
+  connection.rejectSend = true;
+  const adapter = createAdapter(connection);
+
+  await assert.rejects(
+    adapter.sendBinaryPackets(1, [[1]], { interPacketDelayMs: 0 }),
+    (error) => error.code === "transmission-error" && error.companionCode === undefined,
+  );
+  assert.equal(connection.listenerCount(constants.ResponseCodes.Err), 0);
 });
 
 test("drena MsgWaiting enquanto o comando de TX está em execução", async () => {
@@ -365,6 +393,90 @@ test("cancelamento antes do primeiro pacote não envia dados", async () => {
   );
   assert.equal(connection.sentPackets.length, 0);
   assert.equal(adapter.activeTransmission, null);
+});
+
+test("callback de progresso com exceção não interrompe sucesso local", async () => {
+  const connection = new FakeConnection();
+  const adapter = createAdapter(connection);
+
+  const result = await adapter.sendBinaryPackets(1, [[1]], {
+    interPacketDelayMs: 0,
+    onProgress: () => {
+      throw new Error("progress observer failure");
+    },
+  });
+
+  assert.equal(result.state, "not-confirmed");
+  assert.equal(adapter.activeTransmission, null);
+});
+
+test("callback de falha com exceção preserva o erro do Companion", async () => {
+  const connection = new FakeConnection();
+  connection.errorCode = 3;
+  connection.emitError = true;
+  const adapter = createAdapter(connection);
+
+  await assert.rejects(
+    adapter.sendBinaryPackets(1, [[1]], {
+      onTransmissionState: () => {
+        throw new Error("failure observer failure");
+      },
+    }),
+    (error) => error.code === "companion-error" && error.companionCode === 3,
+  );
+  assert.equal(adapter.activeTransmission, null);
+});
+
+test("onError com exceção não interrompe invalidação por timeout de leitura", async () => {
+  const connection = new FakeConnection();
+  connection.waitingGate = deferred();
+  const waitingStarted = deferred();
+  const adapter = createAdapter(connection, [], {
+    operationTimeoutMs: 5,
+    onError: () => {
+      throw new Error("error observer failure");
+    },
+  });
+  connection.onWaitingStarted = () => waitingStarted.resolve();
+  const drain = adapter.requestMessageDrain();
+  await waitingStarted.promise;
+  const pendingText = adapter.sendText(1, "aguardando");
+
+  await drain;
+  await assert.rejects(pendingText, (error) => error.code === "timeout");
+  assert.equal(adapter.isConnected, false);
+  assert.equal(connection.closed, true);
+});
+
+test("desconexão aguarda o encerramento físico antes de concluir", async () => {
+  const connection = new FakeConnection();
+  connection.closeGate = deferred();
+  const adapter = createAdapter(connection);
+  let disconnected = false;
+
+  const disconnecting = adapter.disconnect().then(() => {
+    disconnected = true;
+  });
+  await Promise.resolve();
+  assert.equal(disconnected, false);
+  assert.ok(adapter.connectionClosingPromise);
+
+  connection.closeGate.resolve();
+  await disconnecting;
+  assert.equal(disconnected, true);
+  assert.equal(connection.closed, true);
+});
+
+test("onStateChange com exceção não interrompe desconexão", async () => {
+  const connection = new FakeConnection();
+  const adapter = createAdapter(connection, [], {
+    onStateChange: () => {
+      throw new Error("state observer failure");
+    },
+  });
+
+  await adapter.disconnect();
+  assert.equal(adapter.isConnected, false);
 });
 
 test("distingue comandos enfileirados, iniciados e aceitos", async () => {
