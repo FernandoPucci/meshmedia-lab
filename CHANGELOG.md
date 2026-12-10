@@ -20,6 +20,9 @@ do software ou do protocolo.
   local com entrega fim a fim.
 - Filas e operações antigas agora são invalidadas por geração de conexão;
   contadores distinguem comandos enfileirados, iniciados e aceitos.
+- Timeouts fecham a fila imediatamente antes de propagar o erro, impedindo que
+  uma operação pendente avance enquanto a promise subjacente ainda pode estar
+  ativa. A reconexão aguarda o fechamento da conexão anterior.
 - Ampliada a cobertura para drenagem concorrente, notificações coalescidas,
   texto durante TX, reconexão rápida, callbacks com exceção e cancelamento
   anterior ao primeiro pacote.

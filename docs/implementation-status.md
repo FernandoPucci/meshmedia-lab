@@ -398,6 +398,15 @@ operações pendentes não podem executar sobre uma reconexão. Os contadores
 `queued`, `submitted` e `accepted` representam, respectivamente, comando
 enfileirado, comando iniciado e resposta `OK` recebida.
 
+Em timeout, a fila é fechada no ponto em que a operação detecta o timeout,
+antes de propagar a falha ao coordenador. Isso impede que o encadeamento da
+fila avance uma operação pendente enquanto a promise subjacente do Companion
+ainda pode estar ativa. A conexão física é inutilizada e a próxima conexão
+aguarda o término do `close()` anterior. Callbacks de observabilidade são
+isolados: exceções em `onError`, `onStateChange`, `onMessage`,
+`onChannelData`, progresso ou estado não mascaram erros de transporte nem
+interrompem a limpeza.
+
 Os estados finais de envio local são aceitação pelo Companion,
 `not-confirmed`, cancelamento, desconexão ou falha. A implementação não declara
 entrega ao destinatário, não implementa ACK/NACK, retransmissão ou route
