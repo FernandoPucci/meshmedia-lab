@@ -44,6 +44,7 @@ codec.
 | Artefatos Issue #24 | `experiments/issue-24/` |
 | WebApp PoC serial/texto | `web/` |
 | Fila de operações Web Serial | `web/src/serial-operation-queue.js` |
+| Transmission Pacer | `web/src/transmission-pacer.js` |
 | Referência numérica de canal WebApp | `web/src/channel-reference.js` |
 | Sessão de recepção de imagem WebApp | `web/src/incoming-image-session.js` |
 | Runtime browser do codec/MM1 | `web/src/pyodide-codec.js` |
@@ -55,6 +56,9 @@ codec.
 - `transport` envia e recebe bytes por uma interface substituivel.
 - `simulation` injeta as condicoes de um canal sem alterar o protocolo.
 - `application` coordena os componentes, sem implementar seus detalhes.
+- `Transmission Pacer` calcula o intervalo entre operações seriais, aplica
+  jitter e adapta gradualmente o intervalo a sinais locais observáveis. Ele não
+  conhece DOM, MeshCore, MM1, CRC, codec ou o estado interno da fila.
 - `apps/local` fornece executaveis de validacao, sem ser parte do codec.
 - O codec RGB332 aprovado usa o envelope MM1 v1 existente; o harness UDP
   experimental continua disponivel apenas para validacao local separada.
@@ -238,8 +242,9 @@ ser confundido com o envelope MM1.
 Qt e retransmissao permanecem componentes futuros; o FEC agora e uma extensao
 experimental opt-in no pipeline local e o descritor continua opcional.
 Pillow e usado pelas aplicacoes locais e pelo benchmark RGB332 somente na
-borda. MeshCore continua
-sendo um transporte planejado, nao uma capacidade implementada.
+borda. A integração WebApp/MeshCore Companion existe parcialmente por Web
+Serial, mas a validação física, a entrega fim a fim e o transporte confiável
+continuam futuros.
 Os limites e formatos do transporte MeshCore usados como referencia estao em
 [`meshcore-reference.md`](meshcore-reference.md).
 
@@ -350,8 +355,12 @@ zero; a UI marca essa imagem como incompleta e não a trata como reconstrução
 válida. Isso é diagnóstico, não transmissão progressiva.
 
 O envio de imagens usa um intervalo operacional de 2 segundos entre pacotes
-MM1 confirmados pelo Companion. A UI acompanha confirmações com contador e
-barra de progresso; esse intervalo não é codificado nos pacotes.
+MM1 confirmados pelo Companion. O `Transmission Pacer` oferece as estratégias
+`FIXED`, `JITTER` e `ADAPTIVE`, com limites e backoff configuráveis. O comando
+serial termina antes do intervalo; a fila fica livre durante a espera e a
+recepção continua sendo drenada entre fragmentos. A UI acompanha aceitação
+local com contador e barra de progresso; esse intervalo não é codificado nos
+pacotes e não representa entrega RF.
 
 O topo da interface também exibe um campo editável para o nome do usuário,
 incluindo Unicode e emoticons, com confirmação explícita por `OK`. Até a

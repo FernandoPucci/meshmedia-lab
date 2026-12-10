@@ -335,6 +335,23 @@ test("serializa texto entre fragmentos binários", async () => {
   assert.deepEqual(connection.activity, ["data:1", "text", "data:2"]);
 });
 
+test("libera a fila serial durante o pacing entre fragmentos", async () => {
+  const connection = new FakeConnection();
+  const firstPacketStarted = deferred();
+  connection.onDataStarted = () => firstPacketStarted.resolve();
+  const adapter = createAdapter(connection);
+
+  const sending = adapter.sendBinaryPackets(1, [[1], [2]], {
+    interPacketDelayMs: 20,
+  });
+  await firstPacketStarted.promise;
+  const text = adapter.sendText(1, "durante pacing");
+  await text;
+  assert.deepEqual(connection.activity, ["data:1", "text"]);
+  await sending;
+  assert.deepEqual(connection.activity, ["data:1", "text", "data:2"]);
+});
+
 test("operações enfileiradas não usam a conexão após reconexão", async () => {
   const oldConnection = new FakeConnection();
   const gate = deferred();
