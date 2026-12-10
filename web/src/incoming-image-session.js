@@ -50,6 +50,7 @@ export function createIncomingImageSession({
     },
     dataType: Number.isInteger(dataType) ? dataType : null,
     pathLen: Number.isInteger(pathLen) ? pathLen : null,
+    pathInfo: decodeReceivedPath(pathLen),
     snr: typeof snr === "number" ? snr : null,
     packets: new Map(),
     firstReceivedAt: receivedAt,
@@ -66,6 +67,7 @@ export function recordIncomingImagePacket(
     rawPacket,
     inspection,
     receivedAt,
+    pathLen,
   },
 ) {
   assertCompatiblePacket(session, inspection);
@@ -83,6 +85,22 @@ export function recordIncomingImagePacket(
   }
   if (inspection.tiled === true) {
     session.tiled = true;
+  }
+  if (Number.isInteger(pathLen)) {
+    const pathInfo = decodeReceivedPath(pathLen);
+    const current = session.pathInfo;
+    if (current.route !== pathInfo.route
+      || current.pathHashCount !== pathInfo.pathHashCount
+      || current.pathHashSize !== pathInfo.pathHashSize) {
+      session.pathInfo = {
+        route: "unknown",
+        pathHashCount: null,
+        pathHashSize: null,
+        hops: null,
+        reliable: false,
+        reason: "os fragmentos da imagem têm informações de caminho diferentes",
+      };
+    }
   }
 
   return {
@@ -104,3 +122,4 @@ export function getMissingIncomingImageFragments(session) {
   }
   return missing;
 }
+import { decodeReceivedPath } from "./meshcore-delivery.js";

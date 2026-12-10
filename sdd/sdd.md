@@ -1114,6 +1114,13 @@ O `Transmission Pacer` controla o espaçamento entre comandos sem modificar os
 bytes MM1. Isso não confirma entrega ao destino, não implementa ACK/NACK,
 retransmissão ou reverse-path.
 
+O push `SendConfirmed` da biblioteca é um ACK de mensagens diretas com
+expectativa registrada pelo Companion. Ele não é emitido como confirmação dos
+fragmentos `GRP_DATA` enviados pela WebApp. Como esses datagramas não carregam
+identidade ou timestamp de aplicação, a imagem não possui ACK de destino
+associável nesta etapa. A UI distingue aceitação local de entrega não
+confirmada e não calcula tempo até ACK.
+
 Os limites e formatos do transporte externo estao documentados em
 [`docs/meshcore-reference.md`](../docs/meshcore-reference.md), com referencias
 para a documentacao e o codigo oficiais do MeshCore. O documento distingue o
@@ -1848,6 +1855,12 @@ diagnóstico. O intervalo ocorre fora da fila serial e não impede recepção.
 Nesta etapa, a UI não expõe esses parâmetros: `FIXED` é o comportamento
 operacional padrão; `JITTER` e `ADAPTIVE` permanecem exercitáveis pela API
 interna do adaptador e pelos testes, sem misturar pacing à configuração MM1.
+
+Na recepção, `pathLen=0xff` informa rota direta sem quantidade de saltos; os
+demais valores carregam a quantidade codificada de hashes do caminho. A UI
+mostra essa quantidade apenas quando os fragmentos concordam e, nos demais
+casos, mostra `Saltos: não informado`. Os hashes e a rota completa não são
+expostos pelo Companion.
 
 A estimativa não deve usar apenas uma fórmula aproximada baseada na resolução:
 deve executar o caminho de preparação/codificação e considerar os limites

@@ -6,6 +6,16 @@ do software ou do protocolo.
 
 ## [Unreleased]
 
+### WebApp — ACK de imagem e indicação de saltos
+
+- Investigado o `SendConfirmed` do Companion: ele confirma mensagens diretas,
+  não fragmentos `GRP_DATA`; a UI não simula ACK de imagem nem tempo até ACK.
+- Adicionados estados visuais separados para envio, aceitação local, espera
+  informativa de ACK e entrega não confirmada.
+- Adicionada indicação conservadora da quantidade codificada de hashes de
+  caminho; rota direta, valores inválidos ou caminhos divergentes mostram
+  `não informado`.
+
 ### Issue #65 — revisão corretiva do Transmission Pacer
 
 - Código Companion `3` deixou de ser presumido como congestionamento: erros

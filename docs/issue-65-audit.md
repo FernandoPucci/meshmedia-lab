@@ -164,3 +164,24 @@ operações incompatíveis não concorrem no mesmo enlace.
 | Falha de drenagem | Identificável no `catch` contextual de `requestMessageDrain()`; erro original permanece intacto e o sinal é apenas local |
 | Validação física | Pendente |
 
+## ACK de imagem e saltos
+
+A versão `@liamcottle/meshcore.js@1.15.1` expõe `SendConfirmed` (`0x82`) com
+`ackCode` e `roundTrip`, mas esse push corresponde a mensagens diretas que
+possuem uma expectativa de ACK registrada pelo Companion. A WebApp envia os
+fragmentos por `sendChannelData()` como `GRP_DATA`; essa operação resolve com
+`OK` local e não produz um `expectedAck` associável à imagem.
+
+`GRP_DATA` também não possui identidade do remetente nem timestamp de aplicação.
+Portanto, a WebApp não consegue criar um ACK de reassemblagem associável sem
+introduzir um protocolo de controle adicional, identidade de transmissão e uma
+extensão validada no firmware/Companion. A interface não simula `ACK recebido`,
+não calcula tempo até ACK e mantém o estado como **entrega não confirmada**.
+
+No recebimento, o Companion entrega somente `pathLen`: `0xff` indica rota
+direta; os demais valores codificam tamanho e quantidade de hashes do caminho
+(bits superiores e inferiores). A WebApp exibe a quantidade codificada de
+hashes apenas quando todos os fragmentos da imagem concordam; não exibe os
+hashes nem chama esse dado de rota completa. Para rota direta, formato inválido
+ou fragmentos com valores diferentes, mostra **Saltos: não informado**.
+

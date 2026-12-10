@@ -75,6 +75,7 @@ que a capacidade existe.
 | WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/texto/imagem definida | Parcial | `web/` PoC `0.1.0` com Pyodide (`web/src/pyodide-codec.js`), codec/protocolo Python, preparação/estimativa MM1, tooltips de parâmetros, dados binários de canal, metadados da primeira mensagem, diagnóstico com data/hora, sessão/deduplicação (`web/src/incoming-image-session.js`) e reassemblagem após todos os fragmentos, referência numérica do canal selecionado, `SELF_INFO`/`SET_ADVERT_NAME`, Web Serial, canais e Docker Compose; sem hardware validado, FEC ou retransmissão |
 | Auditoria técnica da Issue #65 | Issue #65 / Fase 0 | Fatos, hipóteses e validações separados | Implementado documentalmente | `docs/issue-65-audit.md`; `sendChannelData()` confirma apenas resposta local, path completo não é exposto no recebimento e reverse-path permanece bloqueado |
 | Transmission Pacer da Issue #65 | Issue #65 / Fase 1 | FIXED, JITTER e ADAPTIVE com sinais locais conservadores | Implementado | `web/src/transmission-pacer.js`, `web/test/transmission-pacer.test.js`; sem dependência de ACK ou entrega remota |
+| ACK de imagem e indicação de caminho | Issue #65 / WebApp | Investigado; ACK de aplicação indisponível para `GRP_DATA` | Parcial | `web/src/meshcore-delivery.js`, `docs/issue-65-audit.md`; `SendConfirmed` é ACK de mensagem direta, não associável aos fragmentos MM1 |
 | Ciclo serial da Issue #65 | Issue #65 / Fase 1 | Envio, recepção e pacing intercalados, sem confirmação fim a fim | Implementado parcialmente | `web/src/meshcore-adapter.js`, `web/src/serial-operation-queue.js` e `web/src/transmission-pacer.js`; ACK/NACK, retransmissão e entrega confirmada continuam ausentes |
 
 ## Comportamento atual
@@ -423,6 +424,12 @@ O `TransmissionPacer` oferece `FIXED`, `JITTER` e `ADAPTIVE`, com defaults
 
 A validação física, o atraso de ACK e os fragmentos confirmados pelo destino
 continuam futuros; o pacer não cria dependência desses sinais.
+
+A interface distingue `Enviando`, `Aceito pelo Companion`, `Aguardando ACK` e
+`Entrega não confirmada`, mas não apresenta `ACK recebido` para imagens porque
+o Companion não fornece esse sinal para `GRP_DATA`. O campo de saltos mostra
+somente a quantidade codificada de hashes de caminho quando consistente entre
+os fragmentos; não representa os repetidores individuais nem uma rota completa.
 
 Esse mesmo tratamento é aplicado às operações comuns de canal, nome do
 dispositivo e leitura de `SELF_INFO`. A invalidação exige identidade e geração
