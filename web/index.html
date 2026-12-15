@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="PoC browser-only do MeshMedia Lab para imagens MM1 via MeshCore Companion USB">
-    <title>MeshMedia Lab — PoC USB/Serial</title>
+    <meta name="description" content="PoC browser-only do MeshMedia Lab para imagens MM1 via MeshCore Companion Bluetooth ou USB">
+    <title>MeshMedia Lab — PoC Bluetooth e USB</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./styles.css">
   </head>
@@ -12,10 +12,10 @@
     <main class="shell">
       <header class="hero">
         <p class="eyebrow">MeshMedia Lab</p>
-        <h1>Companion USB/Serial</h1>
+        <h1>Companion Bluetooth ou USB/Serial</h1>
         <p class="intro">
-          Prova de conceito browser-only para conectar por USB ao MeshCore
-          Companion e trocar mensagens e imagens MM1 em um canal.
+          Prova de conceito browser-only para conectar ao MeshCore Companion por
+          Bluetooth ou USB e trocar mensagens e imagens MM1 em um canal.
         </p>
         <div class="firmware-name-panel" aria-live="polite">
           <p class="eyebrow">Nome gravado no firmware</p>
@@ -57,11 +57,12 @@
           <span id="support-badge" class="badge badge-neutral">Verificando</span>
         </div>
         <p id="support-status" class="status-text" role="status" aria-live="polite">
-          Verificando contexto seguro e Web Serial…
+          Verificando contexto seguro, Web Bluetooth e Web Serial…
         </p>
         <p class="hint">
-          O acesso à porta USB somente é solicitado depois de uma ação explícita
-          neste botão. Use Chrome ou Edge desktop em HTTPS.
+          A seleção do dispositivo somente é solicitada depois de uma ação
+          explícita neste botão. Use HTTPS; no Android, selecione um Companion
+          com firmware Bluetooth BLE.
         </p>
       </section>
 
@@ -75,8 +76,15 @@
         </div>
 
         <div class="button-row">
+          <label class="field-group connection-transport-field" for="connection-transport">
+            <span class="field-label">Transporte</span>
+            <select id="connection-transport" class="field">
+              <option value="bluetooth">Bluetooth (BLE)</option>
+              <option value="serial" selected>USB/Serial</option>
+            </select>
+          </label>
           <button id="connect-button" class="button button-primary" type="button">
-            Conectar por USB/Serial
+            Conectar
           </button>
           <button id="disconnect-button" class="button button-secondary" type="button" disabled>
             Desconectar
@@ -477,13 +485,13 @@
 
       <footer class="footer">
         <p>
-          PoC USB/Serial v0.1.0 — imagens MM1 sem FEC ou retransmissão.
+           PoC Bluetooth/USB v0.1.0 — imagens MM1 sem FEC ou retransmissão.
         </p>
       </footer>
     </main>
 
     <noscript>
-      <p class="noscript-warning">Ative JavaScript para usar a conexão USB/serial.</p>
+      <p class="noscript-warning">Ative JavaScript para usar a conexão Bluetooth ou USB/serial.</p>
     </noscript>
     <script type="module" src="./src/app.js"></script>
   </body>

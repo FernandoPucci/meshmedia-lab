@@ -212,7 +212,7 @@ e SDD, seção 29.
 
 Construir uma aplicação web estática publicada em GitHub Pages (HTTPS). O
 usuário abre um link no navegador e conecta diretamente ao MeshCore Companion
-por Web Serial/USB. Não deve ser necessário instalar Python, Docker ou qualquer serviço,
+por Web Bluetooth/BLE ou Web Serial/USB. Não deve ser necessário instalar Python, Docker ou qualquer serviço,
 clonar o repositório, nem iniciar backend/servidor local.
 
 **Regra inviolável: reutilizar o codec existente.** A WebApp deverá executar e
@@ -236,13 +236,15 @@ módulos existentes de codec.
   limpá-lo ao desconectar.
 - A PoC inicial deve possuir uma versão identificável e instruções reproduzíveis
   no README para execução por servidor HTTP no terminal e por Docker Compose.
-  O container deve servir somente os assets estáticos; não deve acessar a porta
-  serial nem criar um backend intermediário.
-- Usar `WebSerialConnection` de meshcore.js para conexão USB com o Companion;
-  confirmar API, licença, notificações e envio de dados binários antes de
-  fixar dependência.
-- Manter o firmware Companion compatível com USB como caminho primário desta
-  PoC. Web Bluetooth é alternativa futura, não pré-requisito.
+  O container deve servir somente os assets estáticos; não deve acessar o
+  dispositivo nem criar um backend intermediário.
+- Usar `WebSerialConnection` e `WebBleConnection` de meshcore.js para conexão
+  USB e BLE com o Companion; confirmar API, licença, notificações e envio de
+  dados binários antes de fixar dependência.
+- Manter os caminhos de firmware explicitamente separados: Companion USB para
+  Web Serial e Companion BLE para Web Bluetooth. A WebApp deve permitir
+  selecionar o transporte disponível; Bluetooth passa a ser pré-requisito de
+  teste no Chrome Android, sem substituir o caminho USB desktop.
 - Na PoC de texto, as operações que usam o mesmo enlace serial devem ser
   serializadas no adaptador. A leitura automática disparada por
   `MsgWaiting` não pode concorrer com leitura de canais ou envio de texto.
@@ -267,9 +269,10 @@ módulos existentes de codec.
   no navegador. GitHub Pages entrega apenas assets estáticos.
 - Duas estações independentes abrem a mesma aplicação hospedada e conectam
   cada uma seu próprio Companion.
-- Chrome/Edge desktop com HTTPS e Web Serial é a plataforma inicial. Detectar
-  suporte ausente; validar Linux cedo e não anunciar Firefox/Safari sem
-  adaptador alternativo comprovado.
+- Chrome/Edge desktop com HTTPS e Web Serial e Chrome Android com HTTPS e Web
+  Bluetooth são as plataformas iniciais. Detectar suporte ausente; validar
+  Linux cedo e não anunciar Firefox/Safari sem adaptador alternativo
+  comprovado.
 - Preservar wire format MM1 v1, o codec e os testes existentes. Respeitar os
   limites atuais: grayscale 128 x 128 e RGB332 64 x 64.
 - Manter criptografia e chaves sob responsabilidade do MeshCore. Não registrar
@@ -278,15 +281,18 @@ módulos existentes de codec.
   progressiva não devem ser apresentados como disponíveis.
 
 **Ordem de execução recomendada:**
-1. Prova de conceito estática em GitHub Pages/HTTPS e detecção Web Serial.
-2. Conexão USB/serial ao Companion e leitura de informações básicas.
+1. Prova de conceito estática em GitHub Pages/HTTPS e detecção Web Serial/Web
+   Bluetooth.
+2. Conexão USB/serial ou Bluetooth BLE ao Companion e leitura de informações
+   básicas.
 3. Seleção de canal e envio/recepção de uma mensagem de texto comum pelo
    mecanismo normal do Companion. Essa mensagem é somente um teste funcional e
    não transporta bytes MM1.
 4. Prova de execução do codec Python existente via Pyodide/WebAssembly, sem
    alterar os arquivos do codec; conferir os vetores/testes de referência.
-5. Adaptador browser Web Serial para o mecanismo binário de grupo e para o
-   pipeline MM1 existente, com validação do limite real de payload.
+5. Adaptador browser Web Serial/Web Bluetooth para o mecanismo binário de grupo
+   e para o pipeline MM1 existente, com validação dos limites reais de payload
+   e MTU GATT.
 6. UI TX/RX de imagens com estimativa, progresso e reassemblagem local.
 
 As etapas 4 a 6 possuem implementação incremental na branch de imagens; o
@@ -294,14 +300,16 @@ ensaio ponta a ponta com duas Heltec V3 e a medição de rádio continuam
 pendentes.
 
 **Dependências:** a prova de conceito pode começar antes da conclusão de toda a
-Etapa E, pois serve para validar riscos técnicos de navegador e Web Serial. A
+Etapa E, pois serve para validar riscos técnicos de navegador, Web Serial e Web
+Bluetooth. A
 transmissão real de imagens continua condicionada à validação do transporte,
 do payload binário de grupo e do ensaio com duas placas. A WebApp não substitui
 essas validações.
 
-**Estado:** a PoC incremental de serial/texto está implementada em `web/`, mas o
-aceite com hardware real ainda não foi demonstrado. Codec no browser,
-transporte binário, MM1 e transmissão de imagens permanecem não implementados.
+**Estado:** a PoC incremental de serial/Bluetooth/texto está implementada em
+`web/`, mas o aceite com hardware real ainda não foi demonstrado. Codec no
+browser, transporte binário, MM1 e transmissão de imagens permanecem não
+implementados.
 ---
 
 ## 4. Regras de engenharia para o OpenCode

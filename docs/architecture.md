@@ -42,8 +42,8 @@ codec.
 | Experimento RGB332 | `benchmarks/rgb332_experiment.py` |
 | Executor Issue #24 | `benchmarks/issue24/` e `benchmarks/issue24_experiment.py` |
 | Artefatos Issue #24 | `experiments/issue-24/` |
-| WebApp PoC serial/texto | `web/` |
-| Fila de operações Web Serial | `web/src/serial-operation-queue.js` |
+| WebApp PoC transportes/texto | `web/` |
+| Fila de operações do Companion | `web/src/serial-operation-queue.js` |
 | Transmission Pacer | `web/src/transmission-pacer.js` |
 | Estado de entrega e caminho recebido | `web/src/meshcore-delivery.js` |
 | Referência numérica de canal WebApp | `web/src/channel-reference.js` |
@@ -278,13 +278,13 @@ resumos, graficos e um visualizador local com dois paineis de mesma escala.
 
 A aplicação web é planejada como uma página estática hospedada em GitHub Pages
 (HTTPS). O usuário abre a URL e conecta diretamente o MeshCore Companion por
-Web Serial/USB, sem instalar software, clonar o repositório, iniciar backend
-local ou executar Docker/Python na máquina.
+Web Serial/USB ou Web Bluetooth, sem instalar software, clonar o repositório,
+iniciar backend local ou executar Docker/Python na máquina.
 
 Para desenvolvimento da PoC `0.1.0`, os assets também podem ser servidos por
 `python3 -m http.server` ou pelo Nginx definido em
-`web/docker-compose.yml`. Essas opções não participam do transporte: a porta
-serial continua sendo acessada diretamente pelo navegador.
+`web/docker-compose.yml`. Essas opções não participam do transporte: o
+dispositivo continua sendo acessado diretamente pelo navegador.
 
 A WebApp consome o codec e os módulos de protocolo Python existentes em
 `src/meshmedia_lab/` **sem alterar ou reescrever suas implementações**. A PoC
@@ -292,19 +292,20 @@ executa esses módulos no navegador com Pyodide/WebAssembly; os arquivos Python
 são servidos como assets estáticos no desenvolvimento, Docker e publicação.
 
 A biblioteca meshcore.js usa `WebSerialConnection` para o firmware MeshCore
-Companion compatível com USB. A PoC usa `sendChannelData()` com
-`data_type=0xFFFF` para transportar pacotes MM1 v1; o limite aplicado é de
-165 bytes por mensagem de dados de canal. Web Bluetooth permanece como
-alternativa futura.
+Companion compatível com USB e `WebBleConnection` para o firmware Companion BLE.
+A PoC usa `sendChannelData()` com `data_type=0xFFFF` para transportar pacotes
+MM1 v1; o limite aplicado é de 165 bytes por mensagem de dados de canal. O
+limite efetivo de escrita GATT para pacotes binários BLE ainda precisa ser
+validado em hardware Android.
 
 ```mermaid
 flowchart LR
     subgraph TX["TX — navegador / HTTPS"]
         TUI["Web UI"] --> PYTX["Pyodide<br/>codec + MM1 existente"]
-        PYTX --> SERIALTX["Adaptador Web Serial/USB"]
+        PYTX --> SERIALTX["Adaptador Web Serial/USB ou BLE"]
     end
     SERIALTX <--> MESH["MeshCore Companion<br/>canal privado"]
-    MESH <--> SERIALRX["Adaptador Web Serial/USB"]
+    MESH <--> SERIALRX["Adaptador Web Serial/USB ou BLE"]
     subgraph RX["RX — navegador / HTTPS"]
         SERIALRX --> PYRX["Pyodide<br/>MM1 + codec existente"]
         PYRX --> RUI["Web UI<br/>imagem reconstruída"]
@@ -320,20 +321,21 @@ prepara imagens com o codec Python via Pyodide, fragmenta pelo MM1 v1, estima
 mensagens, envia dados binários de canal e reassembla/decodifica no receptor.
 Ainda não há ensaio com duas placas físicas nem garantia de entrega sem perdas:
 FEC e retransmissão continuam fora do escopo. Chrome/Edge desktop são o alvo
-inicial; suporte Linux deve ser testado cedo. A página deve detectar ausência de
-`navigator.serial` e orientar o usuário. Não declarar suporte a Firefox ou
-Safari para Web Serial sem adaptador validado.
+de Web Serial e Chrome Android é o alvo de Web Bluetooth; suporte Linux deve
+ser testado cedo. A página deve detectar ausência de `navigator.serial` ou
+`navigator.bluetooth` e orientar o usuário. Não declarar suporte a Firefox ou
+Safari sem adaptador validado.
 
-O adaptador Web Serial/USB e as integrações de runtime serão componentes novos, externos
-aos módulos de codec existentes. O protocolo MM1 v1 e seus vetores de teste
+Os adaptadores Web Serial/USB e Web Bluetooth e as integrações de runtime serão
+componentes novos, externos aos módulos de codec existentes. O protocolo MM1 v1 e seus vetores de teste
 permanecem inalterados. A integração real continua sujeita a validação com duas
 placas físicas e aos limites efetivos do transporte MeshCore.
 
 Na PoC, o adaptador mantém uma fila única para `getChannels()`,
 `sendChannelTextMessage()`, `sendChannelData()` e `getWaitingMessages()`. Isso
 evita que notificações de mensagem ou dados pendentes concorram com comandos no
-mesmo enlace serial do Companion. A fila não altera o wire format MM1 e é
-descartada ao desconectar para permitir uma nova seleção de porta.
+mesmo enlace do Companion. A fila não altera o wire format MM1 e é descartada
+ao desconectar para permitir uma nova seleção de transporte/dispositivo.
 
 Texto e imagem resolvem o `channelIdx` numérico do valor atual do seletor no
 momento do envio. A posição visual da opção, o nome do canal e referências

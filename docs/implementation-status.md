@@ -10,9 +10,9 @@ mas esta matriz e a referencia para distinguir proposta, plano e implementacao.
 |---|---|
 | Versao do software | `0.1.0` |
 | Versao do protocolo binario | `1` |
-| Revisao do SDD | `0.9.2-draft` |
+| Revisao do SDD | `0.9.4-draft` |
 | Conformidade | Parcial |
-| Ultima revisao | 2026-12-08 |
+| Ultima revisao | 2026-12-15 |
 
 As versoes do software estao declaradas em `pyproject.toml` e
 `src/meshmedia_lab/__init__.py`. A versao do protocolo e declarada por
@@ -72,11 +72,11 @@ que a capacidade existe.
 | Harness RS-only | Issue #24 | Isolado, sem MM1 v1 | Implementado | `benchmarks/issue24/strategies.py`, sem `Packet` ou CRC |
 | Metricas de mensagens e conclusao | Issue #24 | Especificado | Implementado | `benchmarks/issue24/runner.py`, JSON/CSV e testes |
 | Comparacao visual Issue #24 | Issue #24 | Especificado | Implementado | `benchmarks/issue24/viewer.py`, viewer local com nearest-neighbor |
-| WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/texto/imagem definida | Parcial | `web/` PoC `0.1.0` com Pyodide (`web/src/pyodide-codec.js`), codec/protocolo Python, preparação/estimativa MM1, tooltips de parâmetros, dados binários de canal, metadados da primeira mensagem, diagnóstico com data/hora, sessão/deduplicação (`web/src/incoming-image-session.js`) e reassemblagem após todos os fragmentos, referência numérica do canal selecionado, `SELF_INFO`/`SET_ADVERT_NAME`, Web Serial, canais e Docker Compose; sem hardware validado, FEC ou retransmissão |
+| WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/Bluetooth/texto/imagem definida | Parcial | `web/` PoC `0.1.0` com Pyodide (`web/src/pyodide-codec.js`), codec/protocolo Python, preparação/estimativa MM1, tooltips de parâmetros, dados binários de canal, metadados da primeira mensagem, diagnóstico com data/hora, sessão/deduplicação (`web/src/incoming-image-session.js`) e reassemblagem após todos os fragmentos, referência numérica do canal selecionado, `SELF_INFO`/`SET_ADVERT_NAME`, seleção Web Serial/Web Bluetooth, canais e Docker Compose; sem hardware validado, FEC ou retransmissão |
 | Auditoria técnica da Issue #65 | Issue #65 / Fase 0 | Fatos, hipóteses e validações separados | Implementado documentalmente | `docs/issue-65-audit.md`; `sendChannelData()` confirma apenas resposta local, path completo não é exposto no recebimento e reverse-path permanece bloqueado |
 | Transmission Pacer da Issue #65 | Issue #65 / Fase 1 | FIXED, JITTER e ADAPTIVE com sinais locais conservadores | Implementado | `web/src/transmission-pacer.js`, `web/test/transmission-pacer.test.js`; sem dependência de ACK ou entrega remota |
 | ACK de imagem e indicação de caminho | Issue #65 / WebApp | Investigado; ACK de aplicação indisponível para `GRP_DATA` | Parcial | `web/src/meshcore-delivery.js`, `docs/issue-65-audit.md`; `SendConfirmed` é ACK de mensagem direta, não associável aos fragmentos MM1 |
-| Ciclo serial da Issue #65 | Issue #65 / Fase 1 | Envio, recepção e pacing intercalados, sem confirmação fim a fim | Implementado parcialmente | `web/src/meshcore-adapter.js`, `web/src/serial-operation-queue.js` e `web/src/transmission-pacer.js`; ACK/NACK, retransmissão e entrega confirmada continuam ausentes |
+| Ciclo de transporte da Issue #65 | Issue #65 / Fase 1 | Envio, recepção e pacing intercalados, sem confirmação fim a fim | Implementado parcialmente | `web/src/meshcore-adapter.js`, `web/src/serial-operation-queue.js` e `web/src/transmission-pacer.js`; seleciona Web Serial ou Web Bluetooth, enquanto ACK/NACK, retransmissão e entrega confirmada continuam ausentes |
 
 ## Comportamento atual
 
@@ -253,8 +253,8 @@ quantidade de tiles e progresso de tiles completos.
 
 A WebApp será estática e browser-only, hospedada em GitHub Pages/HTTPS. Não
 haverá backend, servidor localhost, instalação ou processo auxiliar na máquina
-do usuário. O Companion USB/serial permanece como caminho primário desta PoC
-via Web Serial.
+do usuário. A PoC oferece Companion USB/serial via Web Serial e Companion BLE
+via Web Bluetooth.
 
 **O codec Python já existente é reutilizado sem qualquer modificação.** A
 hipótese para executá-lo no navegador é Pyodide/WebAssembly, ainda pendente de
@@ -446,3 +446,30 @@ concorrência de comandos, código bruto de erro, cancelamento e desconexão.
 Também cobrem múltiplas notificações `MsgWaiting`, notificação durante
 drenagem, texto durante TX, reconexão rápida, exceções em callbacks e
 cancelamento antes do primeiro pacote.
+
+## Verificação da seleção Web Bluetooth/Web Serial (2026-12-15)
+
+A WebApp passou a detectar os dois transportes em contexto seguro, permitir a
+seleção na interface e abrir o Companion pelo caminho correspondente:
+
+- `WebBleConnection` usa o serviço GATT BLE oficial do Companion e exige
+  firmware Companion BLE;
+- `WebSerialConnection` permanece disponível para firmware Companion USB;
+- a fila existente continua compartilhada pelas operações de canais, texto,
+  dados binários e drenagem de mensagens;
+- o protocolo MM1 v1, o codec e os bytes de dados não foram alterados.
+
+Verificações executadas:
+
+```bash
+cd web
+npm test
+cd ..
+for file in web/src/*.js; do node --check "$file"; done
+git diff --check
+```
+
+Resultado: 54 testes JavaScript passaram, todos os módulos JavaScript passaram
+na checagem de sintaxe e `git diff --check` não encontrou problemas. Ainda não
+há validação com Chrome Android, Companion BLE físico, MTU GATT ou transmissão
+de imagem por Bluetooth.

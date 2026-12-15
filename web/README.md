@@ -1,16 +1,19 @@
-# MeshMedia Lab WebApp — PoC USB/Serial `0.1.0`
+# MeshMedia Lab WebApp — PoC Bluetooth e USB/Serial `0.1.0`
 
-Esta pasta contém a primeira PoC browser-only do MeshMedia Lab.
+Esta pasta contém a PoC browser-only do MeshMedia Lab, com seleção de
+Web Bluetooth/BLE ou Web Serial/USB.
 
 O container e o servidor local desta etapa servem somente arquivos estáticos.
-O navegador continua acessando o dispositivo diretamente por Web Serial/USB;
-Docker não acessa a porta serial e não funciona como backend ou proxy.
+O navegador continua acessando o dispositivo diretamente por Web Bluetooth ou
+Web Serial/USB; Docker não acessa o dispositivo e não funciona como backend ou
+proxy.
 
 ## Escopo desta PoC
 
 - página estática;
-- detecção de contexto seguro e `navigator.serial`;
-- conexão USB ao firmware MeshCore Companion por Web Serial;
+- detecção de contexto seguro, `navigator.bluetooth` e `navigator.serial`;
+- conexão Bluetooth ao firmware MeshCore Companion BLE por Web Bluetooth;
+- conexão USB ao firmware MeshCore Companion USB por Web Serial;
 - leitura dos canais disponíveis;
 - envio e recepção de mensagens de texto comuns;
 - upload, preview, parametrização e estimativa de imagens MM1;
@@ -103,20 +106,22 @@ em hardware MeshCore.
 
 ## Requisitos
 
-- Chrome ou Edge desktop com suporte a Web Serial;
+- Chrome Android com suporte a Web Bluetooth para o firmware Companion BLE;
+- Chrome ou Edge desktop com suporte a Web Serial para o firmware Companion USB;
 - contexto seguro: `http://localhost` ou HTTPS;
-- placa executando firmware **MeshCore Companion USB**;
-- cabo USB de dados.
+- placa executando o firmware correspondente ao transporte escolhido;
+- cabo USB de dados somente para o caminho USB.
 
 Firefox e Safari não são alvos suportados nesta PoC.
 
 ## Dependência avaliada
 
-A integração usa, por enquanto, um import ESM versionado da biblioteca
+A integração usa um import ESM versionado da biblioteca
 [`@liamcottle/meshcore.js`](https://github.com/meshcore-dev/meshcore.js), versão
 `1.15.1`, sob licença MIT. A versão está fixada na URL do
 `src/meshcore-adapter.js`; nenhum segredo, mensagem ou dado de mídia é enviado
-para o CDN.
+para o CDN. A biblioteca fornece `WebSerialConnection` e
+`WebBleConnection`.
 
 A biblioteca foi escolhida porque expõe `WebSerialConnection`, `getSelfInfo()`,
 `setAdvertName()`, `getChannels()`, `sendChannelTextMessage()` e
@@ -131,9 +136,8 @@ um comando que ainda aguarda resposta do Companion. A fila é descartada ao
 desconectar para permitir uma nova conexão limpa.
 
 O uso via ESM remoto e Pyodide evita introduzir um bundler ou dependências de
-build nesta etapa. Antes de ampliar para FEC, BLE ou distribuição offline, as
-dependências deverão ser reavaliadas quanto a bundle browser, política de
-carregamento, versões fixadas e limites reais do Companion.
+build nesta etapa. As escritas BLE e o MTU efetivo para comandos binários ainda
+precisam ser validados no Chrome Android com hardware real.
 
 Os módulos Python são servidos em `/src/meshmedia_lab`. Por isso, o servidor
 Python deve ser iniciado na raiz do repositório, e não com `--directory web`.
@@ -158,9 +162,11 @@ cd web
 npm test
 ```
 
-O dispositivo precisa estar executando o firmware MeshCore Companion compatível
-com USB/serial e estar conectado por USB. O caminho upstream correspondente é
-documentado como `companion_radio_usb`.
+Para Bluetooth, o dispositivo precisa executar firmware **MeshCore Companion
+BLE** e anunciar o serviço GATT do Companion. Para USB, precisa executar
+firmware **MeshCore Companion USB** e estar conectado por cabo de dados. Os
+caminhos upstream correspondentes são `companion_radio_ble` e
+`companion_radio_usb`.
 
 ## Execução com Docker Compose
 
@@ -182,9 +188,10 @@ Nesse caso, abra <http://localhost:8080/>. Para parar e remover o container:
 docker compose -f web/docker-compose.yml down
 ```
 
-O acesso Web Serial continua sendo concedido pelo navegador à origem
-`localhost`. O container também entrega os módulos Python do codec/protocolo
-para o Pyodide, mas não acessa portas seriais nem funciona como backend.
+O acesso Web Serial ou Web Bluetooth continua sendo concedido pelo navegador à
+origem `localhost`. O container também entrega os módulos Python do
+codec/protocolo para o Pyodide, mas não acessa dispositivos nem funciona como
+backend.
 
 ## Publicação
 
@@ -206,4 +213,4 @@ Registrar pelo menos:
 - desconexões ou erros.
 
 O aceite da PoC exige duas estações MeshCore reais. Testes com mock não
-comprovam conexão Web Serial nem entrega pelo rádio.
+comprovam conexão Web Serial/Web Bluetooth nem entrega pelo rádio.

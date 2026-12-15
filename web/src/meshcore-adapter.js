@@ -13,6 +13,11 @@ const MESHCORE_MODULE_URL =
 const CONNECT_TIMEOUT_MS = 15_000;
 const OPERATION_TIMEOUT_MS = 12_000;
 const FLOOD_PATH_LENGTH = 0xff;
+const BLE_SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const CONNECTION_TRANSPORTS = Object.freeze({
+  BLUETOOTH: "bluetooth",
+  SERIAL: "serial",
+});
 export const MESHCORE_DATA_TYPE_DEV = 0xffff;
 export const IMAGE_PACKET_DELAY_MS = 2_000;
 
@@ -20,12 +25,20 @@ let meshCoreModulePromise = null;
 
 async function loadMeshCoreModule() {
   if (!meshCoreModulePromise) {
-    meshCoreModulePromise = import(MESHCORE_MODULE_URL);
+    meshCoreModulePromise = import(MESHCORE_MODULE_URL).catch((error) => {
+      meshCoreModulePromise = null;
+      throw error;
+    });
   }
   return meshCoreModulePromise;
 }
 
-export { MESHCORE_JS_VERSION, MESHCORE_MODULE_URL };
+export {
+  CONNECTION_TRANSPORTS,
+  MESHCORE_JS_VERSION,
+  MESHCORE_MODULE_URL,
+  loadMeshCoreModule as preloadMeshCoreModule,
+};
 
 export class MeshCoreAdapterError extends Error {
   constructor(message, code = "adapter-error", details = {}) {
@@ -75,13 +88,16 @@ function wait(milliseconds, signal) {
   });
 }
 
-function waitForConnected(connection) {
+function waitForConnected(connection, transport) {
+  const transportLabel = transport === CONNECTION_TRANSPORTS.BLUETOOTH
+    ? "Bluetooth"
+    : "USB/serial";
   return new Promise((resolve, reject) => {
     let settled = false;
     const timer = setTimeout(() => {
       finish(
         new MeshCoreAdapterError(
-          "O Companion não concluiu a inicialização USB/serial no tempo esperado.",
+          `O Companion não concluiu a inicialização ${transportLabel} no tempo esperado.`,
           "connect-timeout",
         ),
       );
@@ -115,7 +131,56 @@ function waitForConnected(connection) {
   });
 }
 
-export class MeshCoreSerialAdapter {
+async function requestBluetoothDevice() {
+  if (typeof globalThis.navigator?.bluetooth?.requestDevice !== "function") {
+    throw new MeshCoreAdapterError(
+      "Web Bluetooth não está disponível neste navegador.",
+      "unsupported-transport",
+    );
+  }
+
+  // Keep requestDevice() directly in the click-driven connection flow so
+  // Chrome can associate it with the user's gesture on Android.
+  const device = await globalThis.navigator.bluetooth.requestDevice({
+    filters: [{ services: [BLE_SERVICE_UUID] }],
+  });
+  if (!device) {
+    throw new MeshCoreAdapterError(
+      "A seleção do Companion Bluetooth foi cancelada.",
+      "cancelled",
+    );
+  }
+  return device;
+}
+
+async function openConnection(meshCoreModule, transport, bluetoothDevice = null) {
+  if (transport === CONNECTION_TRANSPORTS.BLUETOOTH) {
+    if (typeof meshCoreModule.WebBleConnection !== "function") {
+      throw new MeshCoreAdapterError(
+        "Esta versão de meshcore.js não oferece Web Bluetooth.",
+        "unsupported-transport",
+      );
+    }
+    return new meshCoreModule.WebBleConnection(bluetoothDevice);
+  }
+
+  if (transport === CONNECTION_TRANSPORTS.SERIAL) {
+    if (typeof meshCoreModule.WebSerialConnection !== "function") {
+      throw new MeshCoreAdapterError(
+        "Esta versão de meshcore.js não oferece Web Serial.",
+        "unsupported-transport",
+      );
+    }
+    return meshCoreModule.WebSerialConnection.open();
+  }
+
+  throw new MeshCoreAdapterError(
+    "Transporte de conexão inválido.",
+    "invalid-transport",
+  );
+}
+
+export class MeshCoreAdapter {
   constructor({
     onMessage = () => {},
     onChannelData = () => {},
@@ -125,11 +190,13 @@ export class MeshCoreSerialAdapter {
     constants = null,
     operationTimeoutMs = OPERATION_TIMEOUT_MS,
     transmissionPacer = null,
+    transport = CONNECTION_TRANSPORTS.SERIAL,
   } = {}) {
     this.connection = connection;
     this.constants = constants;
     this.operationTimeoutMs = operationTimeoutMs;
     this.transmissionPacer = transmissionPacer;
+    this.transport = transport;
     this.channels = [];
     this.operations = new SerialOperationQueue();
     this.messageDrainPromise = null;
@@ -193,10 +260,18 @@ export class MeshCoreSerialAdapter {
     }
   }
 
-  async connect() {
+  async connect(transport = this.transport) {
     if (this.connection) {
       return this.connectionDetails();
     }
+
+    if (!Object.values(CONNECTION_TRANSPORTS).includes(transport)) {
+      throw new MeshCoreAdapterError(
+        "Transporte de conexão inválido.",
+        "invalid-transport",
+      );
+    }
+    this.transport = transport;
 
     if (this.connectionClosingPromise) {
       await this.connectionClosingPromise;
@@ -205,12 +280,17 @@ export class MeshCoreSerialAdapter {
     this.emitState("connecting");
     let connection = null;
     try {
+      const bluetoothDevice = transport === CONNECTION_TRANSPORTS.BLUETOOTH
+        ? await requestBluetoothDevice()
+        : null;
       const meshCoreModule = await loadMeshCoreModule();
       this.constants = meshCoreModule.Constants;
-      connection = await meshCoreModule.WebSerialConnection.open();
+      connection = await openConnection(meshCoreModule, transport, bluetoothDevice);
       if (!connection) {
         throw new MeshCoreAdapterError(
-          "A seleção da porta USB foi cancelada.",
+          transport === CONNECTION_TRANSPORTS.BLUETOOTH
+            ? "A seleção do Companion Bluetooth foi cancelada."
+            : "A seleção da porta USB foi cancelada.",
           "cancelled",
         );
       }
@@ -218,7 +298,7 @@ export class MeshCoreSerialAdapter {
       this.connection = connection;
       this.connectionGeneration += 1;
       connection.on("disconnected", this.handleDisconnected);
-      await waitForConnected(connection);
+      await waitForConnected(connection, transport);
       connection.on(this.constants.PushCodes.MsgWaiting, this.handleMessageWaiting);
       this.emitState("connected");
       return this.connectionDetails();
@@ -773,6 +853,16 @@ export class MeshCoreSerialAdapter {
   }
 
   connectionDetails() {
+    if (this.transport === CONNECTION_TRANSPORTS.BLUETOOTH) {
+      return {
+        deviceName: this.connection?.bleDevice?.name
+          ? `Companion Bluetooth (${this.connection.bleDevice.name})`
+          : "Companion Bluetooth",
+        transport: CONNECTION_TRANSPORTS.BLUETOOTH,
+        libraryVersion: MESHCORE_JS_VERSION,
+      };
+    }
+
     const info = this.connection?.serialPort?.getInfo?.() || {};
     const identifiers = [];
     if (Number.isInteger(info.usbVendorId)) {
@@ -785,6 +875,7 @@ export class MeshCoreSerialAdapter {
       deviceName: identifiers.length
         ? `Companion USB/Serial (${identifiers.join(", ")})`
         : "Companion USB/Serial",
+      transport: CONNECTION_TRANSPORTS.SERIAL,
       libraryVersion: MESHCORE_JS_VERSION,
     };
   }
@@ -845,3 +936,6 @@ export class MeshCoreSerialAdapter {
     }, "onStateChange");
   }
 }
+
+// Keep the old export name for callers from the USB/serial-only PoC.
+export { MeshCoreAdapter as MeshCoreSerialAdapter };

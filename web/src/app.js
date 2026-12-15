@@ -1,4 +1,7 @@
-import { detectWebSerialSupport, formatConnectionError } from "./support.js";
+import {
+  detectWebConnectionSupport,
+  formatConnectionError,
+} from "./support.js";
 import {
   decodePackets,
   decodePartialPackets,
@@ -22,6 +25,7 @@ const elements = {
   supportStatus: document.querySelector("#support-status"),
   connectButton: document.querySelector("#connect-button"),
   disconnectButton: document.querySelector("#disconnect-button"),
+  connectionTransport: document.querySelector("#connection-transport"),
   connectionBadge: document.querySelector("#connection-badge"),
   connectionStatus: document.querySelector("#connection-status"),
   deviceName: document.querySelector("#device-name"),
@@ -103,9 +107,14 @@ const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "medium",
 });
-const support = detectWebSerialSupport();
+const support = detectWebConnectionSupport();
 let adapter = null;
-let adapterModulePromise = null;
+const adapterModulePromise = import("./meshcore-adapter.js");
+void adapterModulePromise
+  .then((module) => module.preloadMeshCoreModule?.())
+  .catch(() => {
+    // A later connection attempt retries the CDN import if preloading failed.
+  });
 let channels = [];
 let connectionState = "disconnected";
 let savingUserName = false;
@@ -115,6 +124,14 @@ let preparingImage = false;
 let sendingImage = false;
 const incomingImageSessions = new Map();
 let incomingImageQueue = Promise.resolve();
+
+function selectedTransport() {
+  return elements.connectionTransport.value || "serial";
+}
+
+function formatAppError(error) {
+  return formatConnectionError(error, adapter?.transport || selectedTransport());
+}
 
 function setBadge(element, label, variant = "neutral") {
   element.textContent = label;
@@ -273,7 +290,7 @@ function armIncomingImageTimeout(key, session) {
     incomingImageQueue = incomingImageQueue
       .then(() => showPartialIncomingImage(key, session))
       .catch((error) => {
-        const message = formatConnectionError(error);
+        const message = formatAppError(error);
         elements.receivedImageStatus.textContent =
           `Recepção incompleta; não foi possível gerar a prévia: ${message}`;
         addActivity(
@@ -501,13 +518,33 @@ function selectedChannelIndex() {
   return normalizeChannelIndex(elements.channelSelect.value);
 }
 
+function transportSupported(transport) {
+  return transport === "bluetooth" ? support.webBluetooth : support.webSerial;
+}
+
+function configureTransportOptions() {
+  const options = Array.from(elements.connectionTransport.options);
+  for (const option of options) {
+    option.disabled = !transportSupported(option.value);
+  }
+
+  if (!transportSupported(selectedTransport())) {
+    const fallback = options.find((option) => !option.disabled);
+    if (fallback) {
+      elements.connectionTransport.value = fallback.value;
+    }
+  }
+}
+
 function updateControls() {
   const connected = connectionState === "connected";
   const busy = connectionState === "connecting";
   const hasChannel = selectedChannel() !== null;
   const hasUserName = elements.userNameInput.value.trim().length > 0;
 
-  elements.connectButton.disabled = !support.supported || connected || busy;
+  elements.connectionTransport.disabled = !support.supported || connected || busy;
+  elements.connectButton.disabled =
+    !support.supported || !transportSupported(selectedTransport()) || connected || busy;
   elements.disconnectButton.disabled = !connected && !busy;
   elements.refreshChannelsButton.disabled = !connected;
   elements.channelSelect.disabled = !connected || channels.length === 0;
@@ -556,6 +593,7 @@ function setConnectionState(state, details = {}) {
 
 function setSupportState() {
   elements.supportStatus.textContent = support.message;
+  configureTransportOptions();
   if (support.supported) {
     setBadge(elements.supportBadge, "Disponível", "success");
   } else {
@@ -565,16 +603,14 @@ function setSupportState() {
 }
 
 async function getAdapter() {
-  if (!adapterModulePromise) {
-    adapterModulePromise = import("./meshcore-adapter.js");
-  }
   const module = await adapterModulePromise;
   if (!adapter) {
-    adapter = new module.MeshCoreSerialAdapter({
+    const Adapter = module.MeshCoreAdapter || module.MeshCoreSerialAdapter;
+    adapter = new Adapter({
       onMessage: handleIncomingMessage,
       onChannelData: handleIncomingChannelData,
       onStateChange: setConnectionState,
-      onError: (error) => addActivity(`Erro de recepção: ${formatConnectionError(error)}`),
+      onError: (error) => addActivity(`Erro de recepção: ${formatAppError(error)}`),
     });
   }
   return adapter;
@@ -584,18 +620,24 @@ async function connect() {
   if (!support.supported) {
     return;
   }
+  const transport = selectedTransport();
+  if (!transportSupported(transport)) {
+    return;
+  }
   setConnectionState({ status: "connecting" });
-  elements.messageStatus.textContent = "Solicitando seleção da porta USB…";
+  elements.messageStatus.textContent = transport === "bluetooth"
+    ? "Solicitando seleção do Companion Bluetooth…"
+    : "Solicitando seleção da porta USB…";
   try {
     const meshCoreAdapter = await getAdapter();
-    const details = await meshCoreAdapter.connect();
+    const details = await meshCoreAdapter.connect(transport);
     elements.deviceName.textContent = details.deviceName;
     addActivity(`Conectado ao dispositivo ${details.deviceName}.`);
     await refreshFirmwareName(meshCoreAdapter);
     await refreshChannels();
     await drainPendingMessages(meshCoreAdapter);
   } catch (error) {
-    const message = formatConnectionError(error);
+    const message = formatAppError(error);
     elements.messageStatus.textContent = message;
     addActivity(`Falha de conexão: ${message}`);
   } finally {
@@ -607,7 +649,7 @@ async function drainPendingMessages(meshCoreAdapter) {
   try {
     await meshCoreAdapter.readMessages();
   } catch (error) {
-    const message = formatConnectionError(error);
+    const message = formatAppError(error);
     addActivity(`Falha ao ler a fila inicial: ${message}`);
   }
 }
@@ -627,7 +669,7 @@ async function refreshFirmwareName(meshCoreAdapter) {
     }
   } catch (error) {
     setFirmwareName("Nome indisponível");
-    const message = formatConnectionError(error);
+    const message = formatAppError(error);
     elements.userNameStatus.textContent = `Não foi possível ler o nome do firmware: ${message}`;
     addActivity(`Falha ao ler o nome do firmware: ${message}`);
   } finally {
@@ -682,7 +724,7 @@ async function prepareImage(event) {
       `Estimativa pronta: ${result.packet_count} mensagem(ns) MM1. Revise e clique em Enviar imagem.`,
     );
   } catch (error) {
-    setImageStatus(`Falha ao preparar a imagem: ${formatConnectionError(error)}`);
+    setImageStatus(`Falha ao preparar a imagem: ${formatAppError(error)}`);
   } finally {
     preparingImage = false;
     updateControls();
@@ -720,7 +762,7 @@ async function sendImage() {
       + "entrega não confirmada.",
     );
   } catch (error) {
-    const message = formatConnectionError(error);
+    const message = formatAppError(error);
     if (error?.code !== "cancelled" && error?.code !== "disconnected") {
       setImageStatus(`Falha na submissão da imagem: ${message}`);
     }
@@ -767,7 +809,7 @@ function handleIncomingChannelData(message) {
       receivedAt,
     }))
     .catch((error) => {
-      const messageText = formatConnectionError(error);
+      const messageText = formatAppError(error);
       elements.receivedImageStatus.textContent =
         `Pacote de imagem inválido: ${messageText}`;
       addActivity(`Falha ao receber imagem: ${messageText}`, receivedAt);
@@ -881,7 +923,7 @@ async function disconnect() {
     await adapter.disconnect();
     addActivity("Desconectado do Companion.");
   } catch (error) {
-    const message = formatConnectionError(error);
+    const message = formatAppError(error);
     elements.messageStatus.textContent = message;
     addActivity(`Falha ao desconectar: ${message}`);
   }
@@ -915,7 +957,7 @@ async function refreshChannels() {
         : "Nenhum canal configurado foi encontrado.",
     );
   } catch (error) {
-    const message = formatConnectionError(error);
+    const message = formatAppError(error);
     elements.channelStatus.textContent = message;
     addActivity(`Falha ao carregar canais: ${message}`);
   } finally {
@@ -941,7 +983,7 @@ async function sendMessage(event) {
     elements.messageStatus.textContent = "Mensagem enviada pelo Companion.";
     addActivity(`Mensagem enviada no canal ${channel.name}.`);
   } catch (error) {
-    const message = formatConnectionError(error);
+    const message = formatAppError(error);
     elements.messageStatus.textContent = message;
     addActivity(`Falha no envio: ${message}`);
   } finally {
@@ -967,7 +1009,7 @@ async function saveUserName(event) {
     elements.userNameStatus.textContent = "Nome gravado no firmware do aparelho.";
     addActivity(`Nome do aparelho atualizado para ${appliedName}.`);
   } catch (error) {
-    const message = formatConnectionError(error);
+    const message = formatAppError(error);
     elements.userNameStatus.textContent = message;
     addActivity(`Falha ao gravar o nome: ${message}`);
   } finally {
@@ -991,7 +1033,7 @@ async function receiveMessages() {
       addActivity("Nenhuma mensagem pendente no Companion.");
     }
   } catch (error) {
-    const message = formatConnectionError(error);
+    const message = formatAppError(error);
     elements.messageStatus.textContent = message;
     addActivity(`Falha na recepção: ${message}`);
   } finally {
@@ -1009,6 +1051,12 @@ function handleIncomingMessage(message) {
 }
 
 elements.connectButton.addEventListener("click", () => void connect());
+elements.connectionTransport.addEventListener("change", () => {
+  elements.messageStatus.textContent = selectedTransport() === "bluetooth"
+    ? "Pronto para selecionar um Companion BLE."
+    : "Pronto para selecionar uma porta USB do Companion.";
+  updateControls();
+});
 elements.improveReceivedImageButton.addEventListener("click", improveReceivedImage);
 elements.saveReceivedImageButton.addEventListener("click", saveReceivedImage);
 elements.disconnectButton.addEventListener("click", () => void disconnect());

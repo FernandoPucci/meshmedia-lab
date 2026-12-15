@@ -6,6 +6,18 @@ do software ou do protocolo.
 
 ## [Unreleased]
 
+### WebApp — seleção de Bluetooth BLE ou USB/Serial
+
+- Adicionada seleção de transporte na página para Chrome Android com
+  Web Bluetooth e para desktop com Web Serial.
+- O adaptador mantém a mesma fila e as mesmas operações do Companion,
+  selecionando `WebBleConnection` ou `WebSerialConnection` sem alterar o
+  protocolo MM1 v1.
+- Incluída detecção independente de suporte, mensagens de permissão e
+  identificação do dispositivo conectado por transporte.
+- A conexão BLE e o texto estão preparados para ensaio; MTU GATT, envio binário
+  de imagens e entrega via rádio ainda exigem validação com hardware real.
+
 ### WebApp — ACK de imagem e hashes de caminho
 
 - Investigado o `SendConfirmed` do Companion: ele confirma mensagens diretas,

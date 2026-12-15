@@ -18,21 +18,79 @@ export function detectWebSerialSupport(runtime = globalThis) {
   };
 }
 
-export function formatConnectionError(error) {
+export function detectWebBluetoothSupport(runtime = globalThis) {
+  const secureContext = runtime.isSecureContext === true;
+  const webBluetooth =
+    typeof runtime.navigator?.bluetooth?.requestDevice === "function";
+
+  let message = "Web Bluetooth disponível. Você pode selecionar um Companion BLE.";
+  if (!secureContext) {
+    message = "Abra esta página em um contexto seguro HTTPS para usar Web Bluetooth.";
+  } else if (!webBluetooth) {
+    message = "Este navegador não oferece Web Bluetooth. Use Chrome Android ou Chromium compatível.";
+  }
+
+  return {
+    secureContext,
+    webBluetooth,
+    supported: secureContext && webBluetooth,
+    message,
+  };
+}
+
+export function detectWebConnectionSupport(runtime = globalThis) {
+  const serial = detectWebSerialSupport(runtime);
+  const bluetooth = detectWebBluetoothSupport(runtime);
+  const supported = serial.secureContext && (serial.webSerial || bluetooth.webBluetooth);
+  let message;
+
+  if (!serial.secureContext) {
+    message = "Abra esta página em HTTPS para usar Bluetooth ou USB/Serial.";
+  } else if (serial.webSerial && bluetooth.webBluetooth) {
+    message = "Bluetooth e USB/Serial disponíveis. Escolha o transporte abaixo.";
+  } else if (bluetooth.webBluetooth) {
+    message = "Web Bluetooth disponível. Use um Companion com firmware BLE.";
+  } else if (serial.webSerial) {
+    message = "Web Serial disponível. Você pode selecionar uma porta USB.";
+  } else {
+    message = "Este navegador não oferece Web Bluetooth nem Web Serial compatíveis.";
+  }
+
+  return {
+    secureContext: serial.secureContext,
+    webSerial: serial.webSerial,
+    webBluetooth: bluetooth.webBluetooth,
+    supported,
+    message,
+  };
+}
+
+export function formatConnectionError(error, transport = "serial") {
+  const bluetooth = transport === "bluetooth";
   if (error?.code === "cancelled" || error?.name === "AbortError") {
-    return "Seleção da porta USB cancelada.";
+    return bluetooth
+      ? "Seleção do dispositivo Bluetooth cancelada."
+      : "Seleção da porta USB cancelada.";
   }
   if (error?.name === "NotFoundError") {
-    return "Nenhuma porta USB do Companion foi selecionada.";
+    return bluetooth
+      ? "Nenhum Companion BLE foi selecionado."
+      : "Nenhuma porta USB do Companion foi selecionada.";
   }
   if (error?.name === "SecurityError" || error?.name === "NotAllowedError") {
-    return "O navegador bloqueou a permissão da porta serial neste contexto.";
+    return bluetooth
+      ? "O navegador bloqueou a permissão Bluetooth neste contexto."
+      : "O navegador bloqueou a permissão da porta serial neste contexto.";
   }
   if (error?.name === "NetworkError") {
-    return "Não foi possível abrir ou manter a conexão USB/serial.";
+    return bluetooth
+      ? "Não foi possível abrir ou manter a conexão Bluetooth/GATT."
+      : "Não foi possível abrir ou manter a conexão USB/serial.";
   }
   if (error?.name === "InvalidStateError") {
-    return "A porta USB já está conectada ou em uso por outra aplicação.";
+    return bluetooth
+      ? "O dispositivo Bluetooth não está em um estado conectável."
+      : "A porta USB já está conectada ou em uso por outra aplicação.";
   }
   if (error?.message) {
     return error.message;

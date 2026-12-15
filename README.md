@@ -195,8 +195,8 @@ Documentacao complementar:
 
 READMEs por área:
 
-- [`web/README.md`](web/README.md): interface web de teste USB/Serial, execução
-  no terminal e Docker Compose.
+- [`web/README.md`](web/README.md): interface web de teste Bluetooth e
+  USB/Serial, execução no terminal e Docker Compose.
 - [`src/meshmedia_lab/codec/README.md`](src/meshmedia_lab/codec/README.md):
   codecs grayscale packed e RGB332, API e testes.
 - [`apps/README.md`](apps/README.md): aplicações TX/RX locais e ensaios UDP.
@@ -209,7 +209,8 @@ datagramas UDP, medir a quantidade de mensagens e visualizar a imagem
 reconstruida sem alterar o nucleo do codec.
 
 A pasta [`web/`](web/README.md) contém a PoC estática browser-only de conexão ao
-MeshCore Companion por Web Serial/USB e troca de mensagens de texto/imagens. Ela
+MeshCore Companion por Web Bluetooth/BLE ou Web Serial/USB e troca de mensagens
+de texto/imagens. Ela
 ainda não presta suporte a FEC ou retransmissão, mas já prepara, estima, envia e
 recebe imagens MM1 por dados binários de canal. Para executá-la localmente:
 
