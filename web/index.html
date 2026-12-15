@@ -216,7 +216,7 @@
                 <select
                   id="image-payload"
                   class="field"
-                  title="Bytes úteis por pacote MM1. A WebApp limita o valor a 144 para respeitar o limite de 165 bytes do MeshCore."
+                  title="Bytes úteis por pacote MM1. 143 bytes mantêm compatibilidade com a notificação BLE; 144 bytes ficam disponíveis para USB/radio."
                 >
                 <option value="20">20 bytes</option>
                 <option value="40">40 bytes</option>
@@ -225,7 +225,8 @@
                 <option value="80">80 bytes</option>
                 <option value="100">100 bytes</option>
                 <option value="120">120 bytes</option>
-                <option value="144" selected>144 bytes (máximo)</option>
+                <option value="143" selected>143 bytes (compatível BLE)</option>
+                <option value="144">144 bytes (USB/radio)</option>
               </select>
             </label>
             <label class="field-group">

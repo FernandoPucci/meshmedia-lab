@@ -2014,6 +2014,11 @@ verificadas com o firmware e o hardware identificados.
   como mensagens de texto.
 - Limites de payload devem considerar o envelope real do Companion/MeshCore,
   inclusive overhead, e não somente o limite de fragmentação MM1.
+- No caminho BLE, `CHANNEL_DATA_RECV` usa 9 bytes de cabeçalho e a notificação
+  GATT com MTU 176 comporta no máximo 173 bytes. Assim, o pacote MM1 deve ter
+  até 164 bytes, equivalente a payload MM1 de 143 bytes. O limite de 144 bytes
+  continua válido para USB/radio, mas não deve ser usado quando houver receptor
+  BLE.
 - Web Bluetooth é um transporte selecionável, sem modificar o codec ou o núcleo
   MM1. A página deve solicitar o dispositivo por ação explícita do usuário, em
   contexto HTTPS, e informar que o firmware USB não anuncia o serviço BLE.

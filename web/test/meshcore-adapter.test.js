@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import { test } from "node:test";
 
 import {
+  BLE_MAX_MM1_PACKET_BYTES,
   CONNECTION_TRANSPORTS,
   MeshCoreSerialAdapter,
   MESHCORE_DATA_TYPE_DEV,
@@ -143,6 +144,19 @@ test("identifica uma conexão Bluetooth sem acessar detalhes USB", () => {
     transport: "bluetooth",
     libraryVersion: "1.15.1",
   });
+});
+
+test("limita pacotes MM1 ao tamanho seguro do transporte BLE", async () => {
+  const connection = new FakeConnection();
+  const adapter = createAdapter(connection, [], {
+    transport: CONNECTION_TRANSPORTS.BLUETOOTH,
+  });
+
+  await assert.rejects(
+    adapter.sendBinaryPackets(1, [new Uint8Array(BLE_MAX_MM1_PACKET_BYTES + 1)]),
+    (error) => error.code === "payload-too-large",
+  );
+  assert.equal(connection.sentPackets.length, 0);
 });
 
 test("intercala drenagem entre fragmentos sem concorrência serial", async () => {

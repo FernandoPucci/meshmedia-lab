@@ -257,6 +257,19 @@ P + 21 <= 165
 P <= 144 bytes
 ```
 
+Quando o receptor usa Companion BLE, a resposta `CHANNEL_DATA_RECV` adiciona
+9 bytes ao pacote MM1 e precisa caber na notificação GATT. Com MTU 176, a carga
+útil da notificação é 173 bytes; portanto, o pacote MM1 deve ter no máximo 164
+bytes:
+
+```text
+9 + (P + 21) <= 173
+P <= 143 bytes
+```
+
+Esse limite é específico do transporte BLE e não altera o limite geral do
+`GRP_DATA` nem o wire format MM1 v1.
+
 O payload padrao atual do MM1 e 64 bytes, produzindo um pacote MM1 de 85 bytes,
 portanto cabe nessa opcao. Um payload MM1 de 144 bytes e o maior valor teorico
 antes de considerar outras politicas do adaptador.
