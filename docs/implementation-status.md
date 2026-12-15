@@ -72,7 +72,7 @@ que a capacidade existe.
 | Harness RS-only | Issue #24 | Isolado, sem MM1 v1 | Implementado | `benchmarks/issue24/strategies.py`, sem `Packet` ou CRC |
 | Metricas de mensagens e conclusao | Issue #24 | Especificado | Implementado | `benchmarks/issue24/runner.py`, JSON/CSV e testes |
 | Comparacao visual Issue #24 | Issue #24 | Especificado | Implementado | `benchmarks/issue24/viewer.py`, viewer local com nearest-neighbor |
-| WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/Bluetooth/texto/imagem definida | Parcial | `web/` PoC `0.1.0` com Pyodide (`web/src/pyodide-codec.js`), codec/protocolo Python, preparação/estimativa MM1, tooltips de parâmetros, dados binários de canal, metadados da primeira mensagem, diagnóstico com data/hora, sessão/deduplicação (`web/src/incoming-image-session.js`) e reassemblagem após todos os fragmentos, referência numérica do canal selecionado, `SELF_INFO`/`SET_ADVERT_NAME`, seleção Web Serial/Web Bluetooth, canais e Docker Compose; sem hardware validado, FEC ou retransmissão |
+| WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/Bluetooth/texto/imagem definida | Parcial | `web/` PoC `0.1.0` com Pyodide (`web/src/pyodide-codec.js`), codec/protocolo Python, preparação/estimativa MM1, payload padrão BLE-safe de 143 bytes, tooltips de parâmetros, dados binários de canal, metadados da primeira mensagem, diagnóstico com data/hora, sessão/deduplicação (`web/src/incoming-image-session.js`) e reassemblagem após todos os fragmentos, referência numérica do canal selecionado, `SELF_INFO`/`SET_ADVERT_NAME`, seleção Web Serial/Web Bluetooth, canais e Docker Compose; sem hardware validado, FEC ou retransmissão |
 | Auditoria técnica da Issue #65 | Issue #65 / Fase 0 | Fatos, hipóteses e validações separados | Implementado documentalmente | `docs/issue-65-audit.md`; `sendChannelData()` confirma apenas resposta local, path completo não é exposto no recebimento e reverse-path permanece bloqueado |
 | Transmission Pacer da Issue #65 | Issue #65 / Fase 1 | FIXED, JITTER e ADAPTIVE com sinais locais conservadores | Implementado | `web/src/transmission-pacer.js`, `web/test/transmission-pacer.test.js`; sem dependência de ACK ou entrega remota |
 | ACK de imagem e indicação de caminho | Issue #65 / WebApp | Investigado; ACK de aplicação indisponível para `GRP_DATA` | Parcial | `web/src/meshcore-delivery.js`, `docs/issue-65-audit.md`; `SendConfirmed` é ACK de mensagem direta, não associável aos fragmentos MM1 |
@@ -469,7 +469,16 @@ for file in web/src/*.js; do node --check "$file"; done
 git diff --check
 ```
 
-Resultado: 54 testes JavaScript passaram, todos os módulos JavaScript passaram
+Resultado: 55 testes JavaScript passaram, todos os módulos JavaScript passaram
 na checagem de sintaxe e `git diff --check` não encontrou problemas. Ainda não
 há validação com Chrome Android, Companion BLE físico, MTU GATT ou transmissão
 de imagem por Bluetooth.
+
+## Diagnóstico de truncamento BLE
+
+Pacotes MM1 de `144` bytes de payload ocupam `165` bytes completos. Ao serem
+entregues como `CHANNEL_DATA_RECV`, somam 9 bytes de cabeçalho e excedem a
+notificação GATT compatível com MTU 176. A WebApp passa a usar `143` bytes como
+valor padrão, limitar o envio local BLE a pacotes MM1 de `164` bytes e informar
+explicitamente quando um pacote recebido declara mais bytes do que efetivamente
+chegaram. O wire format MM1 v1 não foi alterado.

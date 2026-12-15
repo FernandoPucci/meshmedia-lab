@@ -18,6 +18,8 @@ const CONNECTION_TRANSPORTS = Object.freeze({
   BLUETOOTH: "bluetooth",
   SERIAL: "serial",
 });
+export const BLE_MAX_MM1_PACKET_BYTES = 164;
+export const BLE_MAX_MM1_PAYLOAD_BYTES = 143;
 export const MESHCORE_DATA_TYPE_DEV = 0xffff;
 export const IMAGE_PACKET_DELAY_MS = 2_000;
 
@@ -478,9 +480,15 @@ export class MeshCoreAdapter {
       ...pacingConfig,
       random,
     });
-    if (packets.some((packet) => packet.length > 165)) {
+    const maxPacketBytes = this.transport === CONNECTION_TRANSPORTS.BLUETOOTH
+      ? BLE_MAX_MM1_PACKET_BYTES
+      : 165;
+    if (packets.some((packet) => packet.length > maxPacketBytes)) {
       throw new MeshCoreAdapterError(
-        "Um pacote excede o limite de 165 bytes do MeshCore.",
+        this.transport === CONNECTION_TRANSPORTS.BLUETOOTH
+          ? `Um pacote excede o limite de ${BLE_MAX_MM1_PACKET_BYTES} bytes do `
+            + `transporte BLE (payload MM1 máximo: ${BLE_MAX_MM1_PAYLOAD_BYTES} bytes).`
+          : "Um pacote excede o limite de 165 bytes do MeshCore.",
         "payload-too-large",
       );
     }

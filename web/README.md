@@ -38,7 +38,8 @@ aparece no título destacado da página.
 
 1. Escolha uma imagem local; a página gera preview sem enviá-la à hospedagem.
 2. A interface inicia com codec `RGB332`, resolução `64x64`, payload
-   `144 bytes (máximo)` e modo `Tiled RLE`. Esses valores podem ser alterados
+   `143 bytes (compatível BLE)` e modo `Tiled RLE`. Esses valores podem ser
+   alterados
    para testes.
 3. Selecione `grayscale` ou `rgb332`, dimensão, níveis, payload e modo
    `legacy`, `descriptor` ou `tiled` (`Tiled RLE`).
@@ -81,9 +82,11 @@ os fragmentos ausentes são preenchidos com preto e a mensagem informa que a
 imagem não está completa. Essa prévia do caminho legado não é exportada como
 imagem válida nem representa transmissão progressiva tiled.
 
-O payload MM1 é limitado a `144` bytes para manter o pacote completo dentro do
-limite de `165` bytes de dados de canal MeshCore. O transporte usa
-`data_type=0xFFFF`. A primeira preparação pode demorar mais porque baixa e
+O payload MM1 usa `143` bytes por padrão. O pacote MM1 resultante tem `164`
+bytes e cabe na notificação BLE do Companion com MTU 176, depois dos 9 bytes do
+frame `CHANNEL_DATA_RECV`. O limite geral de `144` bytes continua disponível
+para USB/radio, mas pode ser truncado ao chegar a um receptor BLE. O transporte
+usa `data_type=0xFFFF`. A primeira preparação pode demorar mais porque baixa e
 inicializa o Pyodide; a execução posterior usa o runtime em cache do navegador.
 O envio aguarda 2 segundos entre pacotes e mostra quantos fragmentos foram
 aceitos pelo Companion. O intervalo é mantido como baseline experimental e

@@ -6,6 +6,15 @@ do software ou do protocolo.
 
 ## [Unreleased]
 
+### WebApp — compatibilidade de payload com receptores BLE
+
+- Alterado o payload MM1 padrão para `143` bytes, mantendo o pacote completo
+  dentro da notificação `CHANNEL_DATA_RECV` do Companion BLE com MTU 176.
+- O adaptador bloqueia pacotes MM1 acima de `164` bytes quando o transporte
+  local é Bluetooth.
+- A recepção identifica e informa truncamento BLE antes de enviar bytes
+  inconsistentes ao Pyodide.
+
 ### WebApp — seleção de Bluetooth BLE ou USB/Serial
 
 - Adicionada seleção de transporte na página para Chrome Android com

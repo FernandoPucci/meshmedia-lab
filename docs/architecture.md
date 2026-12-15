@@ -294,9 +294,11 @@ são servidos como assets estáticos no desenvolvimento, Docker e publicação.
 A biblioteca meshcore.js usa `WebSerialConnection` para o firmware MeshCore
 Companion compatível com USB e `WebBleConnection` para o firmware Companion BLE.
 A PoC usa `sendChannelData()` com `data_type=0xFFFF` para transportar pacotes
-MM1 v1; o limite aplicado é de 165 bytes por mensagem de dados de canal. O
-limite efetivo de escrita GATT para pacotes binários BLE ainda precisa ser
-validado em hardware Android.
+MM1 v1. O limite geral é de 165 bytes por mensagem de dados de canal, enquanto
+o caminho BLE usa no máximo 164 bytes por pacote MM1 (payload MM1 de 143 bytes)
+para caber no frame `CHANNEL_DATA_RECV` e na notificação GATT. O limite foi
+derivado do MTU 176 configurado pelo Companion e ainda deve ser confirmado em
+hardware Android identificado.
 
 ```mermaid
 flowchart LR

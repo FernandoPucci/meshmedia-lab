@@ -96,6 +96,11 @@ const elements = {
 
 const MESHCORE_DATA_TYPE_DEV = 0xffff;
 const INCOMING_IMAGE_IDLE_TIMEOUT_MS = 15_000;
+const MM1_HEADER_BYTES = 19;
+const MM1_CRC_BYTES = 2;
+const BLE_MAX_MM1_PACKET_BYTES = 164;
+const BLE_MAX_MM1_PAYLOAD_BYTES =
+  BLE_MAX_MM1_PACKET_BYTES - MM1_HEADER_BYTES - MM1_CRC_BYTES;
 const CODEC_LABELS = {
   1: "Grayscale packed",
   2: "RGB332",
@@ -131,6 +136,39 @@ function selectedTransport() {
 
 function formatAppError(error) {
   return formatConnectionError(error, adapter?.transport || selectedTransport());
+}
+
+function configureImagePayloadOptions() {
+  const bleSelected = selectedTransport() === "bluetooth";
+  const largestOption = elements.imagePayload.querySelector("option[value='144']");
+  if (largestOption) {
+    largestOption.disabled = bleSelected;
+  }
+  if (bleSelected && Number(elements.imagePayload.value) > BLE_MAX_MM1_PAYLOAD_BYTES) {
+    elements.imagePayload.value = String(BLE_MAX_MM1_PAYLOAD_BYTES);
+  }
+}
+
+function validateIncomingMm1Packet(rawPacket) {
+  if (!rawPacket || rawPacket.length < MM1_HEADER_BYTES + MM1_CRC_BYTES) {
+    throw new Error(
+      `Pacote MM1 truncado no transporte: ${rawPacket?.length || 0} bytes recebidos; `
+      + `o mínimo é ${MM1_HEADER_BYTES + MM1_CRC_BYTES}.`,
+    );
+  }
+  const declaredPayloadLength = rawPacket[18];
+  const expectedLength =
+    MM1_HEADER_BYTES + declaredPayloadLength + MM1_CRC_BYTES;
+  if (rawPacket.length !== expectedLength) {
+    const transport = selectedTransport() === "bluetooth" ? "Bluetooth" : "Companion";
+    throw new Error(
+      `Pacote MM1 truncado no ${transport}: ${rawPacket.length} bytes recebidos, `
+      + `${expectedLength} esperados (payload declarado: ${declaredPayloadLength}). `
+      + (transport === "Bluetooth"
+        ? `Use payload MM1 de até ${BLE_MAX_MM1_PAYLOAD_BYTES} bytes.`
+        : "Verifique o transporte e o pacote recebido."),
+    );
+  }
 }
 
 function setBadge(element, label, variant = "neutral") {
@@ -594,6 +632,7 @@ function setConnectionState(state, details = {}) {
 function setSupportState() {
   elements.supportStatus.textContent = support.message;
   configureTransportOptions();
+  configureImagePayloadOptions();
   if (support.supported) {
     setBadge(elements.supportBadge, "Disponível", "success");
   } else {
@@ -829,6 +868,7 @@ async function processIncomingChannelData({
   }
 
   const rawPacket = Array.from(data);
+  validateIncomingMm1Packet(rawPacket);
   const inspection = await inspectPacket(rawPacket, handleIncomingRuntimeStatus);
   const key = `${channelIdx}:${inspection.image_id}`;
   let session = incomingImageSessions.get(key);
@@ -1052,6 +1092,8 @@ function handleIncomingMessage(message) {
 
 elements.connectButton.addEventListener("click", () => void connect());
 elements.connectionTransport.addEventListener("change", () => {
+  configureImagePayloadOptions();
+  invalidatePreparedImage();
   elements.messageStatus.textContent = selectedTransport() === "bluetooth"
     ? "Pronto para selecionar um Companion BLE."
     : "Pronto para selecionar uma porta USB do Companion.";
