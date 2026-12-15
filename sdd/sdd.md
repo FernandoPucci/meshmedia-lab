@@ -5,7 +5,7 @@
 - **Abordagem:** Specification-Driven Development (SDD)
 - **Objetivo:** Desenvolver um protocolo eficiente para transmissão de imagens e, futuramente, áudio através de redes MeshCore/LoRa.
 - **Nome do protocolo:** MM1 (MeshMedia v1)
-- **Revisão do SDD:** 0.9.3-draft
+- **Revisão do SDD:** 0.9.4-draft
 - **Versão da implementação de referência:** 0.1.0
 - **Versão do protocolo binário:** 1
 - **Conformidade:** Parcial
@@ -1104,12 +1104,14 @@ Também poderá existir uma aplicação integrada com ambos os modos.
 
 # 17. Integração MeshCore via Companion
 
-**Status atual: integração serial WebApp/Companion parcialmente implementada;
-validação física, entrega fim a fim e transporte confiável continuam futuras.**
+**Status atual: integração WebApp/Companion por Web Serial e Web Bluetooth
+parcialmente implementada; validação física, entrega fim a fim e transporte
+confiável continuam futuras.**
 
-A WebApp já usa `@liamcottle/meshcore.js` por Web Serial para operações binárias
-de envio e recepção. O ciclo local distingue `queued`, `submitted`, `accepted` e
-`not-confirmed`; `accepted` é somente a resposta local `OK` do Companion.
+A WebApp usa `@liamcottle/meshcore.js` por Web Serial ou Web Bluetooth para
+operações binárias de envio e recepção. O ciclo local distingue `queued`,
+`submitted`, `accepted` e `not-confirmed`; `accepted` é somente a resposta local
+`OK` do Companion.
 O `Transmission Pacer` controla o espaçamento entre comandos sem modificar os
 bytes MM1. Isso não confirma entrega ao destino, não implementa ACK/NACK,
 retransmissão ou reverse-path.
@@ -1821,16 +1823,16 @@ imagens MM1 sem modificar inicialmente o firmware MeshCore da Heltec V3 nem o
 aplicativo oficial.
 
 Duas estações independentes participam do fluxo. Cada uma abre a mesma URL em
-seu próprio navegador e conecta uma Heltec V3 por USB usando o firmware
-MeshCore Companion compatível. Uma instância pode atuar como transmissor (TX) e
-a outra como receptor (RX).
+seu próprio navegador e conecta uma Heltec V3 por USB ou Bluetooth, usando o
+firmware MeshCore Companion correspondente. Uma instância pode atuar como
+transmissor (TX) e a outra como receptor (RX).
 
 ## 29.1 Estação transmissora
 
 A interface TX deverá permitir:
 
-1. Solicitar acesso Web Serial e selecionar a porta USB do MeshCore Companion
-   da Heltec V3.
+1. Selecionar Web Bluetooth/BLE ou Web Serial/USB e solicitar acesso ao
+   Companion correspondente da Heltec V3.
 2. Carregar uma imagem local e apresentar uma pré-visualização.
 3. Selecionar dimensões de saída, inicialmente dentro do limite vigente de
    128 x 128 pixels (por exemplo, 32 x 32 ou 64 x 64).
@@ -1884,8 +1886,8 @@ comando; ao desconectar, deve indicar que o nome não está disponível.
 
 A interface RX deverá permitir:
 
-1. Solicitar acesso Web Serial e selecionar a porta USB do MeshCore Companion
-   da Heltec V3 receptora.
+1. Selecionar Web Bluetooth/BLE ou Web Serial/USB e solicitar acesso ao
+   Companion correspondente da Heltec V3 receptora.
 2. Monitorar mensagens recebidas no canal privado configurado.
 3. Identificar pacotes MM1 e validar integridade antes da reassemblagem.
 4. Reassemblar fragmentos e decodificar a imagem usando os metadados recebidos,
@@ -1914,8 +1916,8 @@ A interface RX deverá permitir:
 
 A aplicação será uma **WebApp estática, browser-only**, publicada em GitHub
 Pages (ou hospedagem estática HTTPS equivalente). Cada estação abre a mesma URL
-em seu próprio navegador e conecta diretamente sua Heltec V3 por USB usando a
-Web Serial API e o firmware MeshCore Companion compatível com o protocolo USB.
+em seu próprio navegador e conecta diretamente sua Heltec V3 por Web Serial/USB
+ou Web Bluetooth/BLE, usando o firmware MeshCore Companion correspondente.
 
 Não haverá backend, servidor localhost, processo Python instalado, Docker,
 clone do repositório ou serviço auxiliar na máquina do usuário. O navegador
@@ -1926,17 +1928,17 @@ flowchart LR
     subgraph TX["Estação TX — navegador"]
         TUI["WebApp hospedada<br/>upload, preview e parâmetros"]
         TCORE["Runtime Python no browser<br/>codec + protocolo MM1"]
-        TSERIAL["Adaptador Web Serial/USB<br/>MeshCore Companion"]
-        TUI --> TCORE --> TSERIAL
+        TTRANSPORT["Adaptador Web Serial/USB ou BLE<br/>MeshCore Companion"]
+        TUI --> TCORE --> TTRANSPORT
     end
     subgraph RADIO["Rede MeshCore"]
         CH["Canal/grupo privado<br/>criptografia MeshCore"]
     end
     subgraph RX["Estação RX — navegador"]
-        RSERIAL["Adaptador Web Serial/USB<br/>MeshCore Companion"]
+        RTRANSPORT["Adaptador Web Serial/USB ou BLE<br/>MeshCore Companion"]
         RCORE["Runtime Python no browser<br/>MM1 + reassemblagem + codec"]
         RUI["WebApp hospedada<br/>progresso e imagem reconstruída"]
-        RSERIAL --> RCORE --> RUI
+        RTRANSPORT --> RCORE --> RUI
     end
     TSERIAL <--> CH <--> RSERIAL
 ```
@@ -1984,25 +1986,26 @@ testes e vetores atuais permanecem como referência de conformidade.
   backend, proxy serial ou processamento fora do navegador.
 - Cada estação opera de forma independente: uma aba/navegador conectado ao
   Companion transmissor e outra estação conectada ao Companion receptor.
-- A permissão de acesso à porta serial deve ser solicitada por ação explícita
-  do usuário, com indicação clara da porta selecionada, estado da conexão e
-  opção de desconectar/reconectar.
+- A permissão de acesso ao transporte deve ser solicitada por ação explícita
+  do usuário, com indicação clara do dispositivo selecionado, estado da conexão
+  e opção de desconectar/reconectar.
 
-### 29.3.3 Integração MeshCore Companion por Web Serial/USB
+### 29.3.3 Integração MeshCore Companion por Web Serial/USB e Web Bluetooth
 
-O caminho primário desta PoC será a **Web Serial API** com uma conexão USB
-exposta pelo firmware MeshCore Companion compatível com o protocolo serial do
-Companion, normalmente a 115200 baud. A aplicação não usará `serialport` nem
-exigirá backend local.
+A WebApp oferece dois transportes selecionáveis. O caminho USB usa a **Web
+Serial API** com uma conexão exposta pelo firmware MeshCore Companion compatível
+com o protocolo serial, normalmente a 115200 baud. O caminho sem fio usa a
+**Web Bluetooth API** com o firmware MeshCore Companion BLE e o serviço GATT
+NUS do Companion. A aplicação não usará `serialport` nem exigirá backend local.
 
-A biblioteca JavaScript `meshcore.js` fornece `WebSerialConnection` e será
-usada como candidata para evitar reimplementar o enquadramento serial e os
-comandos do Companion. A API, a licença, a abertura da porta, as notificações,
-a reconexão e as operações de dados devem ser verificadas com o firmware e o
-hardware identificados.
+A biblioteca JavaScript `meshcore.js` fornece `WebSerialConnection` e
+`WebBleConnection` e será usada como candidata para evitar reimplementar o
+enquadramento e os comandos do Companion. A API, a licença, a abertura do
+transporte, as notificações, a reconexão e as operações de dados devem ser
+verificadas com o firmware e o hardware identificados.
 
-- O adaptador Web Serial/USB será novo e ficará na camada de
-  transporte/adaptação da aplicação web; não deve alterar codec nem wire
+- Os adaptadores Web Serial/USB e Web Bluetooth serão novos e ficarão na camada
+  de transporte/adaptação da aplicação web; não devem alterar codec nem wire
   format MM1.
 - O canal/grupo privado e a criptografia permanecem sob responsabilidade do
   MeshCore Companion.
@@ -2011,15 +2014,16 @@ hardware identificados.
   como mensagens de texto.
 - Limites de payload devem considerar o envelope real do Companion/MeshCore,
   inclusive overhead, e não somente o limite de fragmentação MM1.
-- Web Bluetooth pode ser reavaliado posteriormente como adaptador alternativo,
-  sem modificar o codec ou o núcleo MM1.
+- Web Bluetooth é um transporte selecionável, sem modificar o codec ou o núcleo
+  MM1. A página deve solicitar o dispositivo por ação explícita do usuário, em
+  contexto HTTPS, e informar que o firmware USB não anuncia o serviço BLE.
 
-Na PoC de texto e imagem, todas as operações que compartilham a conexão serial
-devem passar por uma fila única no adaptador. A leitura automática indicada por
+Na PoC de texto e imagem, todas as operações que compartilham a conexão do
+Companion devem passar por uma fila única no adaptador. A leitura automática indicada por
 `MsgWaiting` não pode concorrer com `getChannels()`, `sendChannelTextMessage()`
 ou `sendChannelData()`, pois o protocolo Companion associa as respostas à ordem
-dos comandos. A interface deve manter visíveis o estado da porta USB/serial, o
-canal selecionado, a estimativa/progresso da imagem e o resultado confirmado
+dos comandos. A interface deve manter visíveis o transporte/dispositivo
+selecionado, o canal selecionado, a estimativa/progresso da imagem e o resultado confirmado
 pelo Companion. Pacotes MM1 devem usar dados binários de canal, nunca mensagens
 de texto.
 
@@ -2055,15 +2059,17 @@ um campo nem uma alteração do wire format MM1.
 
 ### 29.3.4 Compatibilidade de navegadores
 
-A primeira plataforma-alvo será navegador desktop baseado em Chromium
-(Chrome/Edge) com suporte efetivo à Web Serial API e contexto seguro HTTPS.
-Web Serial não é suportado de forma uniforme entre navegadores e sistemas
-operacionais.
+A primeira plataforma-alvo será navegador baseado em Chromium, com Chrome/Edge
+desktop para Web Serial e Chrome Android para Web Bluetooth, sempre em contexto
+seguro HTTPS. Web Serial e Web Bluetooth não são suportados de forma uniforme
+entre navegadores e sistemas operacionais.
 
 A WebApp deverá detectar a disponibilidade de `navigator.serial` e
-apresentar instruções claras quando o navegador ou a plataforma não oferecer
-suporte. O comportamento no Linux deve ser validado cedo, pois pode depender
-da versão/build do Chromium e da configuração de permissões da porta USB.
+`navigator.bluetooth`, apresentar instruções claras quando o navegador ou a
+plataforma não oferecer suporte e permitir selecionar somente transportes
+disponíveis. O comportamento no Linux deve ser validado cedo, pois pode
+depender da versão/build do Chromium e da configuração de permissões da porta
+USB/Bluetooth.
 
 Não declarar compatibilidade ampla antes de testes em sistemas e navegadores
 identificados. Firefox e Safari não devem ser anunciados como suportados para
@@ -2087,12 +2093,12 @@ substituir o material criptográfico do MeshCore.
 ## 29.5 Restrições e dependências
 
 - A primeira entrega técnica deve ser uma prova de conceito mínima da WebApp
-  estática em HTTPS: detectar Web Serial, solicitar seleção da porta USB do
-  Companion, conectar, ler informações básicas, selecionar um canal e demonstrar
-  envio/recepção de uma mensagem de texto comum compatível com o firmware. Essa
-  mensagem valida somente a comunicação do Companion; não transporta bytes MM1
-  nem substitui a validação do transporte binário. Não começar pela interface
-  completa de imagens.
+  estática em HTTPS: detectar Web Serial e Web Bluetooth, solicitar a seleção
+  do transporte e do Companion, conectar, ler informações básicas, selecionar
+  um canal e demonstrar envio/recepção de uma mensagem de texto comum
+  compatível com o firmware. Essa mensagem valida somente a comunicação do
+  Companion; não transporta bytes MM1 nem substitui a validação do transporte
+  binário. Não começar pela interface completa de imagens.
 - A execução do codec e do protocolo Python existentes no navegador via
   Pyodide/WebAssembly foi integrada de forma incremental sem modificar seus
   arquivos, APIs ou testes. A interface já prepara, estima e reassembla o
@@ -2113,9 +2119,11 @@ substituir o material criptográfico do MeshCore.
 - A integração FEC/Reed-Solomon existe no pipeline local como extensão opt-in,
   mas não deve ser habilitada por padrão sem decisão específica. ACK/NACK,
   retransmissão de aplicação e transmissão progressiva continuam indisponíveis.
-- Não customizar inicialmente firmware MeshCore nem o aplicativo oficial. BLE
-  continua como alternativa de conectividade, enquanto a implementação atual
-  de imagens usa Web Serial/USB.
+- Não customizar inicialmente firmware MeshCore nem o aplicativo oficial. O
+  firmware Companion adequado ao transporte deve ser identificado: USB para
+  Web Serial ou BLE para Web Bluetooth. A conexão BLE e o texto serão validados
+  antes de declarar compatibilidade do envio binário de imagens; o MTU efetivo
+  do GATT e os limites de escrita precisam ser medidos em hardware real.
 - Tiling acima dos limites atuais dos codecs e refinamento progressivo ficam
   fora do escopo inicial.
 
@@ -2153,24 +2161,25 @@ mas nao reduzem silenciosamente a matriz.
 
 ## 29.6 Critérios de conclusão
 
-### 29.6.1 PoC inicial de serial e texto
+### 29.6.1 PoC inicial de transporte e texto
 
 O primeiro aceite será demonstrado quando uma WebApp estática publicada em
 HTTPS, sem instalação ou servidor na máquina do usuário, puder detectar o
-suporte do navegador, conectar por Web Serial/USB ao MeshCore Companion,
-selecionar/usar
-um canal e enviar uma mensagem de texto comum que seja recebida por uma segunda
-estação MeshCore no mesmo canal. O teste deve registrar navegador, sistema
-operacional, firmware, placa, biblioteca e resultado. Nenhum resultado desta
+suporte do navegador, conectar por Web Serial/USB ou Web Bluetooth/BLE ao
+MeshCore Companion correspondente, selecionar/usar um canal e enviar uma
+mensagem de texto comum que seja recebida por uma segunda estação MeshCore no
+mesmo canal. O teste deve registrar navegador, sistema operacional, firmware,
+placa, transporte, biblioteca e resultado. Nenhum resultado desta
 PoC deve ser apresentado como validação do codec, do MM1, do FEC ou do
 transporte binário.
 
 ### 29.6.2 Objetivo completo de imagens
 
 O objetivo completo será demonstrado quando duas instâncias independentes,
-publicadas pela mesma WebApp e conectadas por Web Serial/USB a duas Heltec V3
-com firmware MeshCore Companion compatível, puderem transmitir uma imagem MM1 por um canal
-privado e a estação RX reconstruir e exibir a imagem na interface web. O ensaio
+publicadas pela mesma WebApp e conectadas por Web Serial/USB ou Web Bluetooth/BLE
+a duas Heltec V3 com firmware MeshCore Companion correspondente, puderem
+transmitir uma imagem MM1 por um canal privado e a estação RX reconstruir e exibir
+a imagem na interface web. O ensaio
 deverá registrar configuração, quantidade de mensagens, bytes, tempos, falhas e
 limitações observadas, separando claramente medições de rádio real de
 estimativas e testes locais.

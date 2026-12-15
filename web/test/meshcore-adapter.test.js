@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import { test } from "node:test";
 
 import {
+  CONNECTION_TRANSPORTS,
   MeshCoreSerialAdapter,
   MESHCORE_DATA_TYPE_DEV,
 } from "../src/meshcore-adapter.js";
@@ -127,6 +128,22 @@ function createAdapter(connection, events = [], options = {}) {
   connection.on(constants.PushCodes.MsgWaiting, adapter.handleMessageWaiting);
   return adapter;
 }
+
+test("identifica uma conexão Bluetooth sem acessar detalhes USB", () => {
+  const connection = new FakeConnection();
+  connection.bleDevice = { name: "MeshCore BLE" };
+  const adapter = new MeshCoreSerialAdapter({
+    connection,
+    transport: CONNECTION_TRANSPORTS.BLUETOOTH,
+    constants,
+  });
+
+  assert.deepEqual(adapter.connectionDetails(), {
+    deviceName: "Companion Bluetooth (MeshCore BLE)",
+    transport: "bluetooth",
+    libraryVersion: "1.15.1",
+  });
+});
 
 test("intercala drenagem entre fragmentos sem concorrência serial", async () => {
   const connection = new FakeConnection();
