@@ -4,10 +4,12 @@ const PYODIDE_MODULE_URL =
 const PYODIDE_INDEX_URL =
   `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
 
-const PYTHON_FILES = [
+export const PYTHON_FILES = [
   "__init__.py",
   "media.py",
   "application/__init__.py",
+  "application/render.py",
+  "application/avif_tiled.py",
   "application/pipeline.py",
   "application/source.py",
   "codec/__init__.py",

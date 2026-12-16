@@ -549,3 +549,11 @@ a opção AVIF Tiled v3. Não há ainda teste automatizado de uma transação v3
 com Pyodide dentro do navegador, nem validação com BLE/USB, Companion, duas
 estações ou rádio MeshCore. Esses limites não são apresentados como suporte
 físico implementado.
+
+## Verificação do carregamento AVIF Tiled no Pyodide (2026-12-16)
+
+O runtime browser-only passou a incluir `application/avif_tiled.py` e
+`application/render.py`, dependências importadas por
+`meshmedia_lab.application`. Um teste JavaScript fixa a presença desses dois
+assets na lista carregada pelo Pyodide, evitando a falha de importação observada
+na preparação de imagens AVIF Tiled.
