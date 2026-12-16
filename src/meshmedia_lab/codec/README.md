@@ -16,6 +16,7 @@ significado dos campos do protocolo.
 |---|---:|---|---:|
 | Grayscale packed | `0x01` | `2`, `4`, `8`, `16` ou `256` níveis, pixels empacotados em bits | `128x128` |
 | RGB332 | `0x02` | Um byte por pixel na ordem `RRRGGGBB`, sem alpha | `64x64` |
+| AVIF experimental | Ainda não atribuído | Contêiner AV1 produzido por Pillow | Validado conforme a entrada |
 
 Grayscale16 e o caminho grayscale de referência usam `codec_id=0x01` e
 `levels=16`; Grayscale16 nao possui um ID separado. No RGB332, o campo MM1
@@ -31,7 +32,25 @@ o decoder pelo `codec_id` depois da reassemblagem.
 O descritor inline v1 atualmente valida somente Grayscale packed e RGB332. A
 extensao tiled/RLE tambem conhece os codecs atuais e nao representa o contrato
 generico do MM1 legado. Codecs futuros exigem registro proprio; este README nao
-atribui IDs nem implementa AVIF.
+atribui ID MM1 ao AVIF. O módulo AVIF desta issue permanece isolado e não
+integra o pipeline MM1 até a decisão/registro da Issue #75.
+
+## AVIF opcional
+
+O codec AVIF usa Pillow e requer suporte AVIF registrado na instalação. No
+ambiente de referência atual, Pillow `9.0.1` não fornece esse suporte sozinho;
+o extra `avif` instala `pillow-avif-plugin`:
+
+```bash
+python3 -m pip install -e '.[local,avif]'
+```
+
+O plugin deve ser importado antes da abertura ou gravação de imagens AVIF; o
+módulo `meshmedia_lab.codec.avif` faz esse registro sob demanda. Instalações
+modernas do Pillow com suporte AVIF nativo também são aceitas. A API expõe
+`AvifEncoder` e `AvifDecoder`, com `quality`, `speed` e `subsampling`
+explícitos; falhas de suporte, entrada inválida e dados corrompidos produzem
+erros específicos.
 
 ## API mínima
 
