@@ -7,6 +7,12 @@ import {
   isAvifBytes,
   probeAvifEncoding,
 } from "../src/avif-browser.js";
+import { PYTHON_FILES } from "../src/pyodide-codec.js";
+
+test("inclui todos os módulos do pipeline AVIF Tiled no runtime Pyodide", () => {
+  assert.ok(PYTHON_FILES.includes("application/avif_tiled.py"));
+  assert.ok(PYTHON_FILES.includes("application/render.py"));
+});
 
 test("reconhece um contêiner AVIF pelo box ftyp", () => {
   const bytes = new Uint8Array([

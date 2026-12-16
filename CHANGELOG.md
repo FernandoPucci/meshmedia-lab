@@ -6,6 +6,14 @@ do software ou do protocolo.
 
 ## [Unreleased]
 
+### WebApp — carregamento do pipeline AVIF Tiled no Pyodide
+
+- Incluídos no runtime browser-only os módulos `application/avif_tiled.py` e
+  `application/render.py`, evitando falha de importação ao preparar imagens
+  AVIF Tiled v3.
+- Adicionado teste para manter esses módulos presentes na lista de assets Python
+  carregados pelo Pyodide.
+
 ### Issues #83/#84 — especificação AVIF Tiled v3
 
 - Formalizada a arquitetura de tiles AVIF independentes, packetização de bytes,
