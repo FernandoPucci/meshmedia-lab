@@ -64,6 +64,7 @@ que a capacidade existe.
 | Contrato codec/MM1 independente do transporte | Issue #73 | Contrato documentado | Implementado | `docs/transmission-profile.md`, `docs/architecture.md`, `src/meshmedia_lab/codec/README.md`, `tests/unit/test_codec_contract.py` |
 | Codec AVIF de referencia | Issue #74 | Experimental, standalone | Implementado | `src/meshmedia_lab/codec/avif.py`, `tests/unit/test_avif.py`, extra `avif` |
 | Integracao AVIF no MM1 legado | Issue #75 | Codec registrado, descritor v1 fora do escopo | Implementado | `media.py` (`codec=0x03`, `levels=0`), `application/pipeline.py`, `tests/integration/test_pipeline.py` |
+| Benchmark AVIF/RGB332/Grayscale16 | Issue #76 | Benchmark local reproduzivel | Implementado | `benchmarks/avif_comparison.py`, `docs/avif-benchmark.md`, `tests/unit/test_avif_benchmark.py` |
 | RLE byte-oriented standalone | Issue #60 | Formato experimental definido | Implementado standalone | `codec/rle.py`, `tests/unit/test_rle_tiles.py`, `docs/issue-60-audit.md` |
 | Extração de tiles 16x16 | Issue #60 | Utilitário experimental | Implementado standalone | `codec/tiles.py`, `tests/unit/test_rle_tiles.py` |
 | Framing/reassembly tiled | Issue #60 | Extensão tiled v2 com registros empacotados especificada em `docs/tiled-transmission.md` | Implementado localmente | `protocol/tiled.py`, testes unitários, integração do pipeline e WebApp |

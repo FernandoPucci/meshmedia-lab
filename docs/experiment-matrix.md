@@ -151,9 +151,15 @@ O conjunto inicial pode usar:
 |---|---|---|
 | Grayscale packed | `32x32`, `64x32`, `32x64`, `128x128` | `2`, `16` e `256` niveis |
 | RGB332 | `32x32`, `64x64` | `codec=0x02`, canais `3/3/2`, sem compressao |
+| AVIF | `32x32`, `64x64`, `128x128` | `codec=0x03`, `levels=0`, quality `30`, `45`, `60`, `75` |
 
 A matriz deve incluir pelo menos uma imagem nao quadrada para verificar que
 largura e altura nao foram confundidas.
+
+O benchmark da Issue #76 usa os mesmos arquivos de entrada para cada codec
+aplicavel, registra `source_file_bytes` separadamente de `encoded_bytes` e
+calcula custo MM1 legado para os payloads selecionados. RGB332 nao participa de
+`128x128` por seu limite atual de `64x64`.
 
 ## 6.1 Experimento RGB332 da Issue #38
 

@@ -188,6 +188,8 @@ Documentacao complementar:
   e separacao entre simulacao e radio real.
 - [`docs/rgb332-experiment.md`](docs/rgb332-experiment.md): metodo, resultados
   locais e artefatos visuais do experimento RGB332.
+- [`docs/avif-benchmark.md`](docs/avif-benchmark.md): benchmark reproduzivel
+  entre AVIF, RGB332 e Grayscale16.
 - [`docs/meshcore-reference.md`](docs/meshcore-reference.md): formato MeshCore, limites de pacote e encaixe do MM1.
 - [`docs/error-control.md`](docs/error-control.md): CRC, FEC, Reed-Solomon e plano de afericao.
 - [`docs/references.md`](docs/references.md): referencias academicas, normativas e tecnicas.

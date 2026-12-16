@@ -40,6 +40,7 @@ codec.
 | Renderer progressivo | `src/meshmedia_lab/application/render.py` |
 | Matriz de experimentos | `docs/experiment-matrix.md` |
 | Experimento RGB332 | `benchmarks/rgb332_experiment.py` |
+| Benchmark AVIF/RGB332/Grayscale16 | `benchmarks/avif_comparison.py` |
 | Executor Issue #24 | `benchmarks/issue24/` e `benchmarks/issue24_experiment.py` |
 | Artefatos Issue #24 | `experiments/issue-24/` |
 | WebApp PoC transportes/texto | `web/` |
