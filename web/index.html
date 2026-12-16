@@ -150,7 +150,7 @@
             <label class="field-group">
                 <span
                   class="field-label tooltip-label"
-                  title="Codec é o método que transforma pixels em bytes para transmissão e reconstrói a imagem. Grayscale packed usa tons de cinza; RGB332 compacta cada pixel colorido em um byte."
+                  title="Codec é o método que transforma pixels em bytes para transmissão e reconstrói a imagem. Grayscale packed usa tons de cinza; RGB332 compacta cada pixel colorido em um byte; AVIF usa codificação nativa do navegador."
                 >Codec</span>
                 <select
                   id="image-codec"
@@ -159,12 +159,13 @@
                 >
                 <option value="grayscale">Grayscale packed</option>
                 <option value="rgb332" selected>RGB332</option>
+                <option value="avif">AVIF (experimental)</option>
               </select>
             </label>
             <label class="field-group">
                 <span
                   class="field-label tooltip-label"
-                  title="Largura final da imagem, em pixels. Grayscale aceita de 1 a 128; RGB332 aceita de 1 a 64."
+                  title="Largura final da imagem, em pixels. Grayscale e AVIF aceitam de 1 a 128; RGB332 aceita de 1 a 64."
                 >Largura</span>
                 <input
                   id="image-width"
@@ -179,7 +180,7 @@
             <label class="field-group">
                 <span
                   class="field-label tooltip-label"
-                  title="Altura final da imagem, em pixels. Grayscale aceita de 1 a 128; RGB332 aceita de 1 a 64."
+                  title="Altura final da imagem, em pixels. Grayscale e AVIF aceitam de 1 a 128; RGB332 aceita de 1 a 64."
                 >Altura</span>
                 <input
                   id="image-height"
@@ -194,18 +195,35 @@
             <label class="field-group">
                 <span
                   class="field-label tooltip-label"
-                  title="Quantidade de tons de cinza disponíveis. Mais níveis preservam mais gradações e usam mais bits por pixel. Este parâmetro não se aplica ao RGB332."
+                  title="Quantidade de tons de cinza disponíveis. Mais níveis preservam mais gradações e usam mais bits por pixel. Este parâmetro não se aplica ao RGB332 nem ao AVIF."
                 >Níveis</span>
                 <select
                   id="image-levels"
                   class="field"
-                  title="Quantidade de tons de cinza; não se aplica ao RGB332."
+                  title="Quantidade de tons de cinza; não se aplica ao RGB332 nem ao AVIF."
                 >
                 <option value="2">2</option>
                 <option value="4">4</option>
                 <option value="8">8</option>
                 <option value="16" selected>16</option>
                 <option value="256">256</option>
+              </select>
+            </label>
+            <label class="field-group">
+                <span
+                  class="field-label tooltip-label"
+                  title="Qualidade AVIF entre 0 e 100. Valores maiores tendem a preservar mais qualidade e produzir mais bytes. Este parâmetro só se aplica ao AVIF."
+                >Qualidade AVIF</span>
+                <select
+                  id="image-quality"
+                  class="field"
+                  title="Qualidade AVIF usada pela codificação nativa do navegador."
+                  disabled
+                >
+                <option value="30">30</option>
+                <option value="45">45</option>
+                <option value="60" selected>60</option>
+                <option value="75">75</option>
               </select>
             </label>
             <label class="field-group">
@@ -232,12 +250,12 @@
             <label class="field-group">
                 <span
                   class="field-label tooltip-label"
-                  title="Legacy envia os dados diretamente. Descriptor inclui um descritor inline. Tiled RLE transmite tiles independentes com múltiplos registros por payload."
+                  title="Legacy envia os dados diretamente. Descriptor inclui um descritor inline. Tiled RLE transmite tiles independentes com múltiplos registros por payload. AVIF usa somente Legacy nesta etapa."
                 >Transmissão</span>
                 <select
                   id="image-transmission-mode"
                   class="field"
-                  title="Escolha entre Legacy, Descriptor inline ou Tiled RLE com múltiplos registros por payload. Os modos estendidos exigem receptor compatível."
+                  title="Escolha entre Legacy, Descriptor inline ou Tiled RLE com múltiplos registros por payload. AVIF usa somente Legacy."
                 >
                 <option value="legacy">Legacy</option>
                 <option value="descriptor">Descriptor</option>
@@ -379,7 +397,7 @@
               <dd id="received-image-resolution">—</dd>
             </div>
             <div>
-              <dt title="Quantidade de tons de cinza informada pelo transmissor. Zero indica que o campo não se aplica ao RGB332.">Níveis</dt>
+               <dt title="Quantidade de tons de cinza informada pelo transmissor. Zero indica que o campo não se aplica ao RGB332 ou AVIF.">Níveis</dt>
               <dd id="received-image-levels">—</dd>
             </div>
             <div>

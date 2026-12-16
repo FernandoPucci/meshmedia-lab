@@ -44,6 +44,15 @@ do software ou do protocolo.
 - Mantido separado o tamanho do arquivo de entrada (`source_file_bytes`) do
   conteúdo codificado transmitido (`encoded_bytes`).
 
+### Issue #77 — protótipo AVIF browser-only
+
+- Adicionado protótipo nativo de encode/decode AVIF na WebApp usando Canvas e
+  `createImageBitmap`, com validação de contêiner real e detecção experimental.
+- Integrados bytes AVIF ao packetizer/reassembler MM1 via Pyodide, usando
+  `codec_id=0x03`, `levels=0` e modo legado.
+- Mantido o firmware inalterado e não adicionado WASM AV1; fallback WASM fica
+  condicionado a nova avaliação de compatibilidade e tamanho.
+
 ### WebApp — compatibilidade de payload com receptores BLE
 
 - Alterado o payload MM1 padrão para `143` bytes, mantendo o pacote completo

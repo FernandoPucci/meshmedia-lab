@@ -6,8 +6,10 @@ import {
   decodePackets,
   decodePartialPackets,
   inspectPacket,
+  prepareEncodedTransmission,
   prepareTransmission,
 } from "./pyodide-codec.js";
+import { decodeAvif, encodeAvif } from "./avif-browser.js";
 import {
   findChannelByIndex,
   normalizeChannelIndex,
@@ -44,6 +46,7 @@ const elements = {
   imageWidth: document.querySelector("#image-width"),
   imageHeight: document.querySelector("#image-height"),
   imageLevels: document.querySelector("#image-levels"),
+  imageQuality: document.querySelector("#image-quality"),
   imagePayload: document.querySelector("#image-payload"),
   imageTransmissionMode: document.querySelector("#image-transmission-mode"),
   prepareImageButton: document.querySelector("#prepare-image-button"),
@@ -104,6 +107,7 @@ const BLE_MAX_MM1_PAYLOAD_BYTES =
 const CODEC_LABELS = {
   1: "Grayscale packed",
   2: "RGB332",
+  3: "AVIF",
 };
 const MEDIA_TYPE_LABELS = {
   1: "Imagem",
@@ -269,7 +273,11 @@ function displayReceivedImageMetadata(session) {
   elements.receivedImageResolution.textContent =
     `${metadata.width} × ${metadata.height}`;
   elements.receivedImageLevels.textContent =
-    metadata.levels === 0 ? "Não aplicável (RGB332)" : String(metadata.levels);
+    metadata.codec === 3
+      ? "Não aplicável (AVIF)"
+      : metadata.levels === 0
+        ? "Não aplicável (RGB332)"
+        : String(metadata.levels);
   elements.receivedImageProtocol.textContent = String(metadata.version);
   elements.receivedImageMediaType.textContent =
     MEDIA_TYPE_LABELS[metadata.media_type]
@@ -377,6 +385,7 @@ async function showPartialIncomingImage(key, session) {
 
 function updateImageParameterControls() {
   const rgb332 = elements.imageCodec.value === "rgb332";
+  const avif = elements.imageCodec.value === "avif";
   const maxDimension = rgb332 ? 64 : 128;
   const normalizeDimension = (value) =>
     Math.min(maxDimension, Math.max(1, Math.round(Number(value) || 32)));
@@ -384,7 +393,14 @@ function updateImageParameterControls() {
   elements.imageHeight.max = String(maxDimension);
   elements.imageWidth.value = String(normalizeDimension(elements.imageWidth.value));
   elements.imageHeight.value = String(normalizeDimension(elements.imageHeight.value));
-  elements.imageLevels.disabled = rgb332;
+  elements.imageLevels.disabled = rgb332 || avif;
+  elements.imageQuality.disabled = !avif;
+  if (avif) {
+    elements.imageTransmissionMode.value = "legacy";
+  }
+  for (const option of elements.imageTransmissionMode.options) {
+    option.disabled = avif && option.value !== "legacy";
+  }
 }
 
 function invalidatePreparedImage() {
@@ -755,8 +771,34 @@ async function prepareImage(event) {
   updateControls();
   try {
     const request = imageRequest();
-    setImageStatus("Preparando a imagem com o codec Python…");
-    const result = await prepareTransmission(request, handleRuntimeStatus);
+    let result;
+    if (request.codec === "avif") {
+      setImageStatus("Codificando AVIF nativamente no navegador…");
+      const encoded = await encodeAvif(sourceImage.pixels, {
+        width: request.width,
+        height: request.height,
+        quality: Number(elements.imageQuality.value) / 100,
+      });
+      result = await prepareEncodedTransmission(
+        {
+          codec: "avif",
+          encoded_bytes: Array.from(encoded.bytes),
+          width: encoded.width,
+          height: encoded.height,
+          payload: request.payload,
+          image_id: request.image_id,
+          transmission_mode: "legacy",
+        },
+        handleRuntimeStatus,
+      );
+      result.browser_codec = {
+        strategy: "Canvas toBlob/convertToBlob + createImageBitmap",
+        quality: Number(elements.imageQuality.value),
+      };
+    } else {
+      setImageStatus("Preparando a imagem com o codec Python…");
+      result = await prepareTransmission(request, handleRuntimeStatus);
+    }
     preparedImage = result;
     displayEstimate(result);
     setImageStatus(
@@ -942,7 +984,12 @@ async function processIncomingChannelData({
   }
 
   clearIncomingImageTimeout(session);
-  drawPixels(elements.receivedImageCanvas, result.pixels);
+  let decodedPixels = result.pixels;
+  if (session.metadata.codec === 3) {
+    const decoded = await decodeAvif(result.encoded_bytes || []);
+    decodedPixels = decoded.pixels;
+  }
+  drawPixels(elements.receivedImageCanvas, decodedPixels);
   displayReceivedImageMetadata(session);
   elements.receivedImageStatus.textContent =
     `Imagem ${session.imageId} recebida e reconstruída `
