@@ -5,6 +5,11 @@ local. Os codecs não dependem de Pillow, Web Serial, UDP ou MeshCore; recebem
 matrizes de pixels e devolvem bytes mais os metadados necessários para a
 decodificação.
 
+O contrato normativo dos identificadores, metadados e compatibilidade com MM1
+esta em [`docs/transmission-profile.md`](../../../docs/transmission-profile.md).
+Este README documenta a API Python; nao atribui IDs novos nem redefine o
+significado dos campos do protocolo.
+
 ## Codecs disponíveis
 
 | Codec | Identificador MM1 | Representação | Limite |
@@ -12,8 +17,21 @@ decodificação.
 | Grayscale packed | `0x01` | `2`, `4`, `8`, `16` ou `256` níveis, pixels empacotados em bits | `128x128` |
 | RGB332 | `0x02` | Um byte por pixel na ordem `RRRGGGBB`, sem alpha | `64x64` |
 
-O grayscale é o caminho de referência e usa `levels=16` por padrão. No RGB332,
-o campo MM1 `levels` vale `0`, pois a profundidade `3/3/2` é fixa.
+Grayscale16 e o caminho grayscale de referência usam `codec_id=0x01` e
+`levels=16`; Grayscale16 nao possui um ID separado. No RGB332, o campo MM1
+`levels` vale `0`, pois a profundidade `3/3/2` e fixa.
+
+## Fronteira com o MM1
+
+O encoder e o decoder sao responsabilidade da aplicacao cliente. No caminho
+legado, o MM1 fragmenta e reassembla bytes opacos, preservando `codec`,
+metadados, payload e CRC sem chamar um decoder. A aplicacao receptora seleciona
+o decoder pelo `codec_id` depois da reassemblagem.
+
+O descritor inline v1 atualmente valida somente Grayscale packed e RGB332. A
+extensao tiled/RLE tambem conhece os codecs atuais e nao representa o contrato
+generico do MM1 legado. Codecs futuros exigem registro proprio; este README nao
+atribui IDs nem implementa AVIF.
 
 ## API mínima
 

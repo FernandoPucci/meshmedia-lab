@@ -12,7 +12,7 @@ mas esta matriz e a referencia para distinguir proposta, plano e implementacao.
 | Versao do protocolo binario | `1` |
 | Revisao do SDD | `0.9.4-draft` |
 | Conformidade | Parcial |
-| Ultima revisao | 2026-12-15 |
+| Ultima revisao | 2026-12-16 |
 
 As versoes do software estao declaradas em `pyproject.toml` e
 `src/meshmedia_lab/__init__.py`. A versao do protocolo e declarada por
@@ -61,6 +61,7 @@ que a capacidade existe.
 | Transmission Descriptor inline | Issue #17 / ADR 0004 | Contrato v1 definido | Implementado e integrado ao master pela PR #43 | `protocol/descriptor.py`, fragmenter/reassembler, TX/RX, `tests/unit/test_descriptor.py`, `tests/integration/test_descriptor_apps.py` |
 | Codec RGB332 | Issue #38 / Fase 7 | Aprovado | Implementado | `src/meshmedia_lab/codec/rgb332.py`, testes unitarios, pipeline e aplicativos locais |
 | Registro RGB332 no MM1 v1 | Issue #38 / Fase 7 | Aprovado sem alterar layout | Implementado | `media.py` (`codec=0x02`, `levels=0`), `packet.py`, testes UDP locais |
+| Contrato codec/MM1 independente do transporte | Issue #73 | Contrato documentado | Implementado | `docs/transmission-profile.md`, `docs/architecture.md`, `src/meshmedia_lab/codec/README.md`, `tests/unit/test_codec_contract.py` |
 | RLE byte-oriented standalone | Issue #60 | Formato experimental definido | Implementado standalone | `codec/rle.py`, `tests/unit/test_rle_tiles.py`, `docs/issue-60-audit.md` |
 | Extração de tiles 16x16 | Issue #60 | Utilitário experimental | Implementado standalone | `codec/tiles.py`, `tests/unit/test_rle_tiles.py` |
 | Framing/reassembly tiled | Issue #60 | Extensão tiled v2 com registros empacotados especificada em `docs/tiled-transmission.md` | Implementado localmente | `protocol/tiled.py`, testes unitários, integração do pipeline e WebApp |

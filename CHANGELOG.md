@@ -6,6 +6,17 @@ do software ou do protocolo.
 
 ## [Unreleased]
 
+### Issue #73 — contrato de codec independente do transporte
+
+- Formalizada a separacao entre aplicacao cliente, codec, MM1, MeshCore e
+  firmware/ESP32.
+- Registrados explicitamente Grayscale packed (`0x01`), Grayscale16
+  (`0x01` + `levels=16`) e RGB332 (`0x02` + `levels=0`).
+- Documentado que o modo legado transporta bytes opacos e que o descritor v1
+  conhece somente os codecs atuais.
+- Classificada a extensao tiled/RLE como codec-aware, sem alterar o wire format
+  MM1 v1 ou atribuir novos IDs de codec.
+
 ### WebApp — compatibilidade de payload com receptores BLE
 
 - Alterado o payload MM1 padrão para `143` bytes, mantendo o pacote completo

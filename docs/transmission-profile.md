@@ -7,6 +7,11 @@ separa o modo legado MM1 v1 da extensao inline opt-in especificada no ADR 0004.
 os testes locais de `32x32` e `64x64`. A integracao usa os campos existentes do
 MM1 v1, sem alterar o cabecalho de 19 bytes ou criar um descritor obrigatorio.
 
+Este documento e a fonte normativa do registro de codecs e da semantica de seus
+metadados. `src/meshmedia_lab/codec/README.md` descreve a API de implementacao
+e referencia este perfil, sem duplicar seus identificadores ou regras de
+compatibilidade.
+
 ## 1. Escopo e estados
 
 O perfil nao e um catalogo de presets. O transmissor deve informar ou registrar
@@ -144,6 +149,40 @@ tiling ou alterar o limite global documentado para o grayscale.
 As aplicacoes locais recebem `--codec grayscale|rgb332`. O default permanece
 `grayscale` para preservar o comportamento anterior. `--levels` e usado
 somente pelo grayscale; RGB332 usa sempre `levels=0` no metadata do pacote.
+
+### 3.3 Contrato entre codec e MM1
+
+O codec pertence a aplicacao cliente. O encoder produz bytes codificados e os
+metadados necessarios; o decoder consumidor interpreta esses bytes depois da
+reassemblagem. O nucleo MM1 nao interpreta pixels, contêineres ou a estrutura
+interna do payload.
+
+No modo legado, o payload e tratado como uma sequencia opaca de bytes pelo
+`Packet`, `Fragmenter`, `Receiver` e `Reassembler`. Essas camadas preservam o
+`codec`, os metadados do header, a ordem dos bytes e o CRC, mas nao validam se
+o tamanho ou o conteudo correspondem ao decoder do codec. A validacao de
+conteudo pertence a aplicacao.
+
+O descritor inline v1 e uma extensao com regras adicionais: sua implementacao
+atual conhece somente Grayscale packed e RGB332 e valida o comprimento derivado
+dessas representacoes. Codec desconhecido deve ser rejeitado por esse caminho;
+isso e uma limitacao documentada da implementacao atual, nao uma regra
+universal para codecs futuros. Suporte de um codec de tamanho variavel, como
+AVIF, ao descritor exige uma decisao especifica e nao e introduzido nesta
+revisao.
+
+FEC, quando habilitado, opera sobre os bytes codificados e nao sobre pixels ou
+objetos de um codec. A extensao tiled/RLE e diferente: ela e codec-aware e
+permanece uma extensao local separada do contrato opaco do MM1 legado.
+
+O campo `levels` possui semantica definida somente para os codecs registrados
+atualmente: representa os niveis do grayscale e vale `0` para RGB332. Nenhuma
+semantica adicional para codecs futuros sem niveis discretos e inferida nesta
+versao; isso requer registro e compatibilidade explicitos.
+
+Um codec futuro precisa de um `codec_id` proprio formalmente registrado. IDs,
+parametros e semantica de campos nao devem ser reutilizados ou atribuidos
+implicitamente por uma aplicacao.
 
 ## 4. Controle de compressao
 
