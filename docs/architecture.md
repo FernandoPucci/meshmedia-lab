@@ -50,7 +50,7 @@ codec.
 | Referência numérica de canal WebApp | `web/src/channel-reference.js` |
 | Sessão de recepção de imagem WebApp | `web/src/incoming-image-session.js` |
 | Runtime browser do codec/MM1 | `web/src/pyodide-codec.js` |
-| Protótipo AVIF browser-only | `web/src/avif-browser.js` |
+| Protótipo AVIF browser-only | `web/src/avif-browser.js` e encoder WASM AVIF sob demanda |
 
 ## Limites
 
@@ -335,6 +335,9 @@ navegador; imagens e pacotes não são enviados à hospedagem.
 A primeira entrega validada em código foi a prova de texto. A etapa atual também
 prepara imagens com o codec Python via Pyodide, fragmenta pelo MM1 v1, estima
 mensagens, envia dados binários de canal e reassembla/decodifica no receptor.
+Para AVIF, o runtime tenta o Canvas nativo e carrega sob demanda o encoder WASM
+pinado `@jsquash/avif@2.1.1` quando necessário; ambos os caminhos validam o
+contêiner antes de passar bytes ao MM1.
 Ainda não há ensaio com duas placas físicas nem garantia de entrega sem perdas:
 FEC e retransmissão continuam fora do escopo. Chrome/Edge desktop são o alvo
 de Web Serial e Chrome Android é o alvo de Web Bluetooth; suporte Linux deve

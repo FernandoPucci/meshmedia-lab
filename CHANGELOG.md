@@ -46,12 +46,13 @@ do software ou do protocolo.
 
 ### Issue #77 — protótipo AVIF browser-only
 
-- Adicionado protótipo nativo de encode/decode AVIF na WebApp usando Canvas e
-  `createImageBitmap`, com validação de contêiner real e detecção experimental.
+- Adicionado protótipo de encode/decode AVIF na WebApp usando Canvas,
+  `createImageBitmap` e fallback WASM pinado em `@jsquash/avif@2.1.1`, com
+  validação de contêiner real e detecção experimental.
 - Integrados bytes AVIF ao packetizer/reassembler MM1 via Pyodide, usando
   `codec_id=0x03`, `levels=0` e modo legado.
-- Mantido o firmware inalterado e não adicionado WASM AV1; fallback WASM fica
-  condicionado a nova avaliação de compatibilidade e tamanho.
+- Mantido o firmware e o wire format MM1 inalterados; o encoder WASM é carregado
+  sob demanda somente no navegador.
 
 ### WebApp — compatibilidade de payload com receptores BLE
 

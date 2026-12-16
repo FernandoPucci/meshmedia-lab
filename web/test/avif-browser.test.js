@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   AVIF_MIME_TYPE,
+  AVIF_WASM_ENCODER_URL,
   isAvifBytes,
   probeAvifEncoding,
 } from "../src/avif-browser.js";
@@ -18,6 +19,7 @@ test("reconhece um contêiner AVIF pelo box ftyp", () => {
 
   assert.equal(isAvifBytes(bytes), true);
   assert.equal(AVIF_MIME_TYPE, "image/avif");
+  assert.match(AVIF_WASM_ENCODER_URL, /@jsquash\/avif@2\.1\.1\/encode\.js$/);
 });
 
 test("não aceita bytes com extensão/conteúdo de outro formato", () => {
