@@ -1,4 +1,7 @@
 const AVIF_MIME_TYPE = "image/avif";
+const AVIF_WASM_ENCODER_URL =
+  "https://cdn.jsdelivr.net/npm/@jsquash/avif@2.1.1/encode.js";
+let wasmEncoderPromise = null;
 
 function ascii(bytes, offset, length) {
   return String.fromCharCode(...bytes.slice(offset, offset + length));
@@ -74,6 +77,34 @@ async function canvasToBlob(canvas, quality) {
   throw new Error("A API Canvas não oferece conversão para Blob.");
 }
 
+async function loadWasmEncoder() {
+  if (!wasmEncoderPromise) {
+    wasmEncoderPromise = import(AVIF_WASM_ENCODER_URL)
+      .then((module) => module.default)
+      .catch((error) => {
+        wasmEncoderPromise = null;
+        throw new Error(
+          `Não foi possível carregar o encoder AVIF WASM: ${error.message}`,
+        );
+      });
+  }
+  return wasmEncoderPromise;
+}
+
+async function encodeWithWasm(canvas, quality) {
+  const encode = await loadWasmEncoder();
+  const context = canvas.getContext("2d");
+  const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+  const encoded = await encode(imageData, {
+    quality: Math.round(quality * 100),
+  });
+  const bytes = new Uint8Array(encoded);
+  if (!isAvifBytes(bytes)) {
+    throw new Error("O encoder AVIF WASM não produziu um contêiner AVIF válido.");
+  }
+  return bytes;
+}
+
 export async function encodeAvif(
   pixels,
   { width, height, quality = 0.6 } = {},
@@ -103,18 +134,28 @@ export async function encodeAvif(
     targetWidth,
     targetHeight,
   );
-  const blob = await canvasToBlob(targetCanvas, quality);
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  if (!isAvifBytes(bytes) || blob.type && blob.type !== AVIF_MIME_TYPE) {
-    throw new Error(
-      "Este navegador não codificou AVIF; o resultado não é um contêiner AVIF válido.",
-    );
+  try {
+    const blob = await canvasToBlob(targetCanvas, quality);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    if (isAvifBytes(bytes) && (!blob.type || blob.type === AVIF_MIME_TYPE)) {
+      return {
+        bytes,
+        width: targetWidth,
+        height: targetHeight,
+        mimeType: AVIF_MIME_TYPE,
+        strategy: "Canvas toBlob/convertToBlob + createImageBitmap",
+      };
+    }
+  } catch {
+    // Use the local WASM encoder below when the native path is unavailable.
   }
+  const bytes = await encodeWithWasm(targetCanvas, quality);
   return {
     bytes,
     width: targetWidth,
     height: targetHeight,
     mimeType: AVIF_MIME_TYPE,
+    strategy: "WASM @jsquash/avif@2.1.1",
   };
 }
 
@@ -169,7 +210,7 @@ export async function probeAvifEncoding() {
       supported: true,
       bytes: result.bytes.length,
       dimensions: `${decoded.width}x${decoded.height}`,
-      strategy: "Canvas toBlob/convertToBlob + createImageBitmap",
+      strategy: result.strategy,
     };
   } catch (error) {
     return {
@@ -180,4 +221,4 @@ export async function probeAvifEncoding() {
   }
 }
 
-export { AVIF_MIME_TYPE };
+export { AVIF_MIME_TYPE, AVIF_WASM_ENCODER_URL };

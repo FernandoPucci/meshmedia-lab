@@ -65,7 +65,7 @@ que a capacidade existe.
 | Codec AVIF de referencia | Issue #74 | Experimental, standalone | Implementado | `src/meshmedia_lab/codec/avif.py`, `tests/unit/test_avif.py`, extra `avif` |
 | Integracao AVIF no MM1 legado | Issue #75 | Codec registrado, descritor v1 fora do escopo | Implementado | `media.py` (`codec=0x03`, `levels=0`), `application/pipeline.py`, `tests/integration/test_pipeline.py` |
 | Benchmark AVIF/RGB332/Grayscale16 | Issue #76 | Benchmark local reproduzivel | Implementado | `benchmarks/avif_comparison.py`, `docs/avif-benchmark.md`, `tests/unit/test_avif_benchmark.py` |
-| Protótipo AVIF browser-only | Issue #77 | Canvas nativo experimental, sem WASM | Implementado parcialmente | `web/src/avif-browser.js`, `web/src/pyodide-codec.js`, `web/test/avif-browser.test.js`; compatibilidade física/browser ainda pendente |
+| Protótipo AVIF browser-only | Issue #77 | Canvas nativo com fallback WASM experimental | Implementado parcialmente | `web/src/avif-browser.js`, `web/src/pyodide-codec.js`, `web/test/avif-browser.test.js`; compatibilidade física/browser ainda pendente |
 | RLE byte-oriented standalone | Issue #60 | Formato experimental definido | Implementado standalone | `codec/rle.py`, `tests/unit/test_rle_tiles.py`, `docs/issue-60-audit.md` |
 | Extração de tiles 16x16 | Issue #60 | Utilitário experimental | Implementado standalone | `codec/tiles.py`, `tests/unit/test_rle_tiles.py` |
 | Framing/reassembly tiled | Issue #60 | Extensão tiled v2 com registros empacotados especificada em `docs/tiled-transmission.md` | Implementado localmente | `protocol/tiled.py`, testes unitários, integração do pipeline e WebApp |
@@ -487,3 +487,27 @@ notificação GATT compatível com MTU 176. A WebApp passa a usar `143` bytes co
 valor padrão, limitar o envio local BLE a pacotes MM1 de `164` bytes e informar
 explicitamente quando um pacote recebido declara mais bytes do que efetivamente
 chegaram. O wire format MM1 v1 não foi alterado.
+
+## Verificação do fallback AVIF WASM (2026-12-16)
+
+Quando o Canvas do Chrome devolve PNG para uma solicitação `image/avif`, a
+WebApp agora carrega sob demanda `@jsquash/avif@2.1.1` pela CDN e valida o
+resultado antes de preparar os pacotes. Um smoke test em Chrome headless
+produziu `317` bytes começando por `00 00 00 20 66 74 79 70 61 76 69 66`
+(`ftypavif`) e registrou a estratégia `WASM @jsquash/avif@2.1.1`.
+
+Também foram executados:
+
+```bash
+cd web
+npm test
+node --check src/avif-browser.js
+node --check src/app.js
+cd ..
+PYTHONPATH=src:. python3 -m unittest discover -s tests -p 'test_*.py'
+git diff --check
+```
+
+Resultado: 58 testes JavaScript, 171 testes Python e checagens de sintaxe/diff
+passaram. A validação ainda não cobre Chrome Android, Bluetooth físico,
+Companion ou entrega por rádio.

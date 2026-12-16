@@ -792,7 +792,7 @@ async function prepareImage(event) {
         handleRuntimeStatus,
       );
       result.browser_codec = {
-        strategy: "Canvas toBlob/convertToBlob + createImageBitmap",
+        strategy: encoded.strategy,
         quality: Number(elements.imageQuality.value),
       };
     } else {

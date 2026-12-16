@@ -24,17 +24,20 @@ proxy.
 - diagnóstico somente em memória no navegador.
 
 O codec e o protocolo Python existentes são executados no navegador por
-Pyodide. Grayscale e RGB332 seguem esse caminho. O protótipo AVIF usa
-`canvas.toBlob()`/`OffscreenCanvas.convertToBlob()` com `image/avif` para
-codificar e `createImageBitmap()` para decodificar; o Pyodide recebe somente os
-bytes AVIF e faz a fragmentação/reassemblagem MM1. FEC e retransmissão seletiva
-continuam fora desta etapa; a progressão tiled funciona localmente.
+Pyodide. Grayscale e RGB332 seguem esse caminho. O protótipo AVIF tenta
+`canvas.toBlob()`/`OffscreenCanvas.convertToBlob()` com `image/avif` e usa o
+encoder WASM pinado `@jsquash/avif@2.1.1` quando o Canvas devolve outro formato.
+`createImageBitmap()` decodifica o resultado; o Pyodide recebe somente os bytes
+AVIF e faz a fragmentação/reassemblagem MM1. O encoder WASM é carregado sob
+demanda pela CDN estática e não envia a imagem para um servidor. FEC e
+retransmissão seletiva continuam fora desta etapa; a progressão tiled funciona
+localmente.
 
-O AVIF browser-only exige que o navegador produza um contêiner AVIF real
-(`ftyp` com marca `avif`/`avis`). Se a API Canvas retornar PNG/JPEG ou não
-estiver disponível, o protótipo rejeita a operação e não envia bytes. Não foi
-incluído WASM AV1 nesta etapa: o tamanho e a compatibilidade de uma biblioteca
-WASM devem ser avaliados separadamente antes de escolhê-la como fallback.
+O AVIF browser-only exige que o navegador ou o encoder WASM produza um contêiner
+AVIF real (`ftyp` com marca `avif`/`avis`). Se ambos falharem, o protótipo
+rejeita a operação e não envia bytes. O WASM do encoder é uma dependência
+experimental externa, carregada somente quando necessária; sua compatibilidade,
+tempo de codificação e tamanho devem continuar sendo medidos.
 
 O nome do usuário não é persistido pelo navegador nem incluído nas mensagens.
 Depois de conectar o Companion, clique em `OK` para enviá-lo pelo comando
@@ -232,11 +235,11 @@ comprovam conexão Web Serial/Web Bluetooth nem entrega pelo rádio.
 
 A página não declara suporte AVIF por user-agent. A capacidade é verificada
 experimentalmente no navegador: uma imagem mínima é codificada, os bytes são
-validados e depois decodificados. O diagnóstico registra a estratégia
-`Canvas toBlob/convertToBlob + createImageBitmap`, o tamanho produzido e as
-dimensões reconstruídas.
+validados e depois decodificados. O diagnóstico registra a estratégia nativa
+ou WASM, o tamanho produzido e as dimensões reconstruídas.
 
-O resultado é local ao navegador e não usa endpoint remoto, Pyodide para
-codificação AVIF, ESP32 ou firmware MeshCore. A integração definitiva depende
-de repetir o protótipo nos navegadores alvo, medir bundle/desempenho e comparar
-os resultados da Issue #76.
+O resultado é local ao navegador e não envia a imagem para endpoint remoto,
+Pyodide, ESP32 ou firmware MeshCore. A CDN entrega somente o módulo WASM
+pinado quando necessário. A integração definitiva depende de repetir o
+protótipo nos navegadores alvo, medir bundle/desempenho e comparar os resultados
+da Issue #76.
