@@ -37,6 +37,9 @@ codec.
 | Transmission Descriptor | `docs/transmission-descriptor.md` |
 | Modelo/parser do descritor | `src/meshmedia_lab/protocol/descriptor.py` |
 | Framing tiled e reassembly progressiva | `src/meshmedia_lab/protocol/tiled.py` |
+| Packetização/reassembly AVIF Tiled v3 | `src/meshmedia_lab/protocol/avif_tiled.py` |
+| Tiler e pipeline AVIF Tiled v3 | `src/meshmedia_lab/application/avif_tiled.py` |
+| Especificação AVIF Tiled v3 | `docs/avif-tiled-v3.md` |
 | Renderer progressivo | `src/meshmedia_lab/application/render.py` |
 | Matriz de experimentos | `docs/experiment-matrix.md` |
 | Experimento RGB332 | `benchmarks/rgb332_experiment.py` |

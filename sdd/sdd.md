@@ -2210,3 +2210,31 @@ a imagem na interface web. O ensaio
 deverá registrar configuração, quantidade de mensagens, bytes, tempos, falhas e
 limitações observadas, separando claramente medições de rádio real de
 estimativas e testes locais.
+
+---
+
+# 30. AVIF Tiled v3 — Issues #83 e #84
+
+AVIF Tiled v3 é uma extensão opt-in do descritor e do payload MM1 v1. Não
+altera o cabeçalho v1, o CRC, o tiled/RLE v2, o AVIF monolítico, Grayscale ou
+RGB332. Cada tile espacial é um arquivo AVIF completo; o protocolo fragmenta
+bytes codificados e o cliente decodifica somente após a cobertura exata.
+
+O descritor v3 possui corpo big-endian de 24 bytes, `codec=0x03`,
+`compression_id=NONE`, parâmetros AVIF de quatro bytes e `encoded_length`
+igual à soma exata dos bytes AVIF de todos os tiles. O registro `TL` v3 possui
+cabeçalho fixo de 20 bytes, offsets u32 e `tile_encoded_length` u32. As flags
+v3 são `0x07` para pacote único, `0x05` para o primeiro, `0x00` para
+intermediário e `0x02` para o último; essa regra não se aplica a v1/v2.
+
+O limite lógico continua 128x128, mas o limite de tiles é 16.384 para permitir
+tiles 1x1. O perfil aceita payload MM1 de 64..144 bytes, até 8.192 partes por
+tile, 262.144 bytes por tile, 2 MiB codificados por imagem, 4 MiB por sessão,
+quatro sessões e 16 MiB globais. Antes do descritor, a fila é limitada a 64 KiB
+e 1.024 registros. A chave de sessão é
+`transport_context + sender_context + image_id`; sem identidade do remetente,
+colisões são rejeitadas e identificadores expirados ficam em quarentena.
+
+O contrato normativo, parâmetros de subsampling, versões testadas, vetores,
+CRCs e compatibilidade estão em
+[`docs/avif-tiled-v3.md`](../docs/avif-tiled-v3.md).

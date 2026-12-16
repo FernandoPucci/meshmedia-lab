@@ -2,14 +2,15 @@
 
 **Issue:** #83 — Especificar arquitetura de tiles espaciais independentes de codec para AVIF  
 **Issue dependente:** #84 — Implementar transmissão e renderização progressiva por tiles AVIF  
-**Estado:** planejamento técnico; não é implementação do wire format  
+**Estado:** especificação formal aprovada para BUILD; a implementação ocorre
+sequencialmente na Issue #84
 **Branch:** `feature/issue-83-avif-tiled-architecture`
 
 ## 1. Escopo e estado da revisão
 
 Este documento consolida o planejamento aprovado conceitualmente para a
-especificação AVIF Tiled v3. A implementação da #84 permanece bloqueada até a
-aprovação formal do wire format, dos limites e das políticas de sessão.
+especificação AVIF Tiled v3. A implementação da #84 segue agora em BUILD após
+a aprovação formal do wire format, dos limites e das políticas de sessão.
 
 Não fazem parte desta etapa:
 
@@ -240,7 +241,7 @@ Limites operacionais v3:
 | altura lógica inicial | 128 |
 | área lógica inicial | 16.384 pixels |
 | tile nominal | `1..128` |
-| tiles por sessão | 4096 |
+| tiles por sessão | 16.384 |
 | bytes por tile | 262.144 |
 | bytes codificados totais | 2.097.152 |
 | parâmetros | 32 bytes |
@@ -453,21 +454,65 @@ Somente depois do Python local. Reutilizar Canvas/WASM existente e Pyodide
 apenas para framing/reassembly. Se o runtime browser não for comprovado,
 deixar a integração como pendência separada.
 
-## 13. Decisões pendentes de aprovação humana
+## 13. Resoluções adotadas na passagem PLAN -> BUILD
 
-1. Aprovar a Alternativa A para sessões.
-2. Aprovar a proibição de sessões ambíguas no mesmo canal.
-3. Aprovar o mapeamento de subsampling `0..3`.
-4. Aprovar os limites operacionais.
-5. Confirmar `128x128` como limite lógico inicial.
-6. Aprovar a política de registros antes do descritor.
-7. Aprovar os timeouts operacionais.
-8. Aprovar a separação definitiva dos reassemblers v1/v2/v3.
+### 13.1 Limite de tiles
 
-## 14. Recomendação GO/NO-GO
+O limite de 4096 foi rejeitado por não permitir a combinação válida de imagem
+128x128 com tiles 1x1. O limite aprovado é **16.384 tiles por sessão**, igual à
+área máxima da imagem lógica. Ele é aplicado ao descritor, ao tiler, ao
+packetizer e ao reassembler.
 
-**GO condicional para aprovação formal da #83.**
+### 13.2 Partes, payload e fragmentos
 
-A implementação da #84 pode começar somente depois que as decisões acima forem
-aprovadas. Até lá, não alterar o wire format, o parser histórico, o tiled/RLE
-v2, os codecs existentes ou o firmware MeshCore.
+O perfil v3 aceita payloads MM1 de 64 a 144 bytes. Com cabeçalho TL de 20
+bytes, descritor completo de 31 bytes e `tile_encoded_length` máximo de
+262.144 bytes, o pior caso de `P=64` precisa de no máximo 5.960 partes para um
+tile (13 bytes na primeira parte e 44 nas seguintes), abaixo de
+`part_count <= 8192`. A sessão continua limitada a 65.535 pacotes MM1. Valores
+fora do perfil são rejeitados antes da packetização.
+
+### 13.3 Memória
+
+O limite de 4 MiB por sessão permanece, mas sua composição foi formalizada:
+até 2 MiB de bytes codificados, mais até 2 MiB para metadados, intervalos,
+filas e a cópia temporária máxima de um tile. Quatro sessões totalizam no
+máximo 16 MiB globais. Registros antes do descritor ficam limitados a 64 KiB e
+1.024 registros; toda alocação é contabilizada antes de ocorrer.
+
+### 13.4 Comprimento codificado
+
+`encoded_length` significa exclusivamente a soma exata dos bytes codificados
+dos tiles AVIF completos. Descritor, registros TL, envelopes MM1 e CRC nunca
+entram nessa soma.
+
+### 13.5 Sessões sem session_id no wire
+
+A chave lógica é `transport_context + sender_context + image_id`. Colisões no
+mesmo contexto são rejeitadas, identificadores expirados permanecem em
+quarentena pelo timeout de sessão e fragmentos atrasados não reabrem uma sessão
+antiga. Quando não há identidade do remetente, transmissões simultâneas com o
+mesmo `image_id` são indistinguíveis e não podem ser mescladas.
+
+Essas decisões e o contrato completo estão em
+[`docs/avif-tiled-v3.md`](avif-tiled-v3.md).
+
+## 14. Decisões pendentes de aprovação humana (resolvidas para esta BUILD)
+
+1. Alternativa A para a chave lógica de sessões.
+2. Proibição de sessões ambíguas no mesmo contexto.
+3. Mapeamento de subsampling `0..3`.
+4. Limites operacionais corrigidos.
+5. `128x128` como limite lógico inicial.
+6. Política limitada de registros antes do descritor.
+7. Timeouts operacionais configuráveis e testáveis com relógio injetável.
+8. Separação definitiva dos reassemblers v1/v2/v3.
+
+## 15. Recomendação GO/NO-GO
+
+**GO para BUILD:** a #83 está formalizada em `docs/avif-tiled-v3.md`; a #84
+deve implementar e testar o contrato sem alterar MM1 v1 ou tiled/RLE v2.
+
+A implementação da #84 segue nas etapas descritas neste BUILD. O wire format
+v1, o parser histórico, o tiled/RLE v2, os codecs existentes e o firmware
+MeshCore permanecem preservados.
