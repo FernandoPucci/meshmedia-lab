@@ -50,6 +50,7 @@ codec.
 | Referência numérica de canal WebApp | `web/src/channel-reference.js` |
 | Sessão de recepção de imagem WebApp | `web/src/incoming-image-session.js` |
 | Runtime browser do codec/MM1 | `web/src/pyodide-codec.js` |
+| Protótipo AVIF browser-only | `web/src/avif-browser.js` |
 
 ## Limites
 

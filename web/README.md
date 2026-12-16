@@ -19,13 +19,22 @@ proxy.
 - upload, preview, parametrização e estimativa de imagens MM1;
 - envio de fragmentos MM1 por dados binários de canal;
 - recepção, reassemblagem e decodificação de imagens MM1;
+- protótipo AVIF opcional com encode/decode nativos do navegador;
 - campo local de nome do usuário no topo, com suporte a Unicode e emoticons;
 - diagnóstico somente em memória no navegador.
 
 O codec e o protocolo Python existentes são executados no navegador por
-Pyodide. A imagem usa o caminho legado MM1 v1 ou o modo tiled RLE, com dados
-binários de canal `0xFFFF` (`DATA_TYPE_DEV`). FEC e retransmissão seletiva
+Pyodide. Grayscale e RGB332 seguem esse caminho. O protótipo AVIF usa
+`canvas.toBlob()`/`OffscreenCanvas.convertToBlob()` com `image/avif` para
+codificar e `createImageBitmap()` para decodificar; o Pyodide recebe somente os
+bytes AVIF e faz a fragmentação/reassemblagem MM1. FEC e retransmissão seletiva
 continuam fora desta etapa; a progressão tiled funciona localmente.
+
+O AVIF browser-only exige que o navegador produza um contêiner AVIF real
+(`ftyp` com marca `avif`/`avis`). Se a API Canvas retornar PNG/JPEG ou não
+estiver disponível, o protótipo rejeita a operação e não envia bytes. Não foi
+incluído WASM AV1 nesta etapa: o tamanho e a compatibilidade de uma biblioteca
+WASM devem ser avaliados separadamente antes de escolhê-la como fallback.
 
 O nome do usuário não é persistido pelo navegador nem incluído nas mensagens.
 Depois de conectar o Companion, clique em `OK` para enviá-lo pelo comando
@@ -41,8 +50,9 @@ aparece no título destacado da página.
    `143 bytes (compatível BLE)` e modo `Tiled RLE`. Esses valores podem ser
    alterados
    para testes.
-3. Selecione `grayscale` ou `rgb332`, dimensão, níveis, payload e modo
-   `legacy`, `descriptor` ou `tiled` (`Tiled RLE`).
+3. Selecione `grayscale`, `rgb332` ou `AVIF experimental`, dimensão, níveis,
+   qualidade AVIF, payload e modo `legacy`, `descriptor` ou `tiled`
+   (`Tiled RLE`). AVIF usa somente `legacy`.
 4. No modo tiled, cada tile é comprimido independentemente e vários registros
    TL podem compartilhar o mesmo payload MM1.
 5. Clique em **Preparar e estimar**. O Pyodide carrega o codec/protocolo Python
@@ -217,3 +227,16 @@ Registrar pelo menos:
 
 O aceite da PoC exige duas estações MeshCore reais. Testes com mock não
 comprovam conexão Web Serial/Web Bluetooth nem entrega pelo rádio.
+
+## Compatibilidade AVIF do navegador
+
+A página não declara suporte AVIF por user-agent. A capacidade é verificada
+experimentalmente no navegador: uma imagem mínima é codificada, os bytes são
+validados e depois decodificados. O diagnóstico registra a estratégia
+`Canvas toBlob/convertToBlob + createImageBitmap`, o tamanho produzido e as
+dimensões reconstruídas.
+
+O resultado é local ao navegador e não usa endpoint remoto, Pyodide para
+codificação AVIF, ESP32 ou firmware MeshCore. A integração definitiva depende
+de repetir o protótipo nos navegadores alvo, medir bundle/desempenho e comparar
+os resultados da Issue #76.

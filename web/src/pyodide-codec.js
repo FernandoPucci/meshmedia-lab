@@ -13,6 +13,7 @@ const PYTHON_FILES = [
   "codec/__init__.py",
   "codec/decoder.py",
   "codec/encoder.py",
+  "codec/avif.py",
   "codec/rgb332.py",
   "codec/rle.py",
   "codec/tiles.py",
@@ -48,6 +49,7 @@ from meshmedia_lab.codec import (
     Rgb332Decoder,
     Rgb332Encoder,
 )
+from meshmedia_lab.media import CODEC_AVIF, ImageMetadata
 from meshmedia_lab.protocol import (
     Fragmenter,
     Packet,
@@ -209,6 +211,53 @@ def browser_prepare(request_json):
     )
 
 
+def browser_prepare_encoded(request_json):
+    request = json.loads(request_json)
+    if request["codec"] != "avif":
+        raise ValueError("browser_prepare_encoded exige codec AVIF")
+    if request["transmission_mode"] != "legacy":
+        raise ValueError("AVIF no navegador usa somente o modo legacy")
+
+    metadata = ImageMetadata(
+        width=int(request["width"]),
+        height=int(request["height"]),
+        levels=0,
+        codec=CODEC_AVIF,
+    )
+    encoded_data = bytes(request["encoded_bytes"])
+    packets = Fragmenter(max_payload_size=int(request["payload"])).fragment(
+        encoded_data,
+        image_id=int(request["image_id"]),
+        metadata=metadata,
+    )
+    raw_packets = [list(packet.to_bytes()) for packet in packets]
+    packet_bytes = sum(len(packet) for packet in raw_packets)
+    return json.dumps(
+        {
+            "image_id": int(request["image_id"]),
+            "codec": "avif",
+            "metadata": _metadata_dict(metadata),
+            "encoded_length": len(encoded_data),
+            "transmitted_image_bytes": len(encoded_data),
+            "compressed_length": len(encoded_data),
+            "packet_count": len(raw_packets),
+            "packet_bytes": packet_bytes,
+            "payload_limit": int(request["payload"]),
+            "overhead_bytes": packet_bytes - len(encoded_data),
+            "average_payload_occupancy_percent": (
+                100 * len(encoded_data) / (len(raw_packets) * int(request["payload"]))
+                if raw_packets else 0
+            ),
+            "tiled": False,
+            "tile_count": 0,
+            "fragments_per_tile": {},
+            "packets": raw_packets,
+            "preview_pixels": None,
+            "browser_encoded": True,
+        }
+    )
+
+
 def browser_inspect_packet(packet_json):
     packet = Packet.from_bytes(bytes(json.loads(packet_json)))
     result = {
@@ -328,6 +377,9 @@ def browser_decode_packets(packets_json):
         return json.dumps(result)
 
     encoded_data = reassembler.assemble()
+    if metadata.codec == CODEC_AVIF:
+        result["encoded_bytes"] = list(encoded_data)
+        return json.dumps(result)
     result["pixels"] = _decode_image(metadata, encoded_data)
     return json.dumps(result)
 
@@ -388,6 +440,9 @@ def browser_decode_partial_packets(packets_json):
     }
     if metadata is None or total_fragments is None:
         result["reason"] = "nenhum pacote válido disponível"
+        return json.dumps(result)
+    if metadata.codec == CODEC_AVIF:
+        result["reason"] = "prévia parcial AVIF indisponível"
         return json.dumps(result)
 
     full_fragment_lengths = [
@@ -505,6 +560,10 @@ async function callPython(functionName, request, onStatus) {
 
 export async function prepareTransmission(request, onStatus) {
   return callPython("browser_prepare", request, onStatus);
+}
+
+export async function prepareEncodedTransmission(request, onStatus) {
+  return callPython("browser_prepare_encoded", request, onStatus);
 }
 
 export async function inspectPacket(packet, onStatus) {

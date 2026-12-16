@@ -1984,6 +1984,12 @@ tradução ou modificação para atender ao frontend**.
 O codec deve continuar testável e utilizável independentemente da WebApp. Os
 testes e vetores atuais permanecem como referência de conformidade.
 
+O AVIF browser-only da Issue #77 e uma excecao experimental de runtime: o
+navegador usa as APIs nativas Canvas/`createImageBitmap` para codificar e
+decodificar, valida que os bytes sao um contêiner AVIF e entrega somente esses
+bytes ao MM1 executado pelo Pyodide. Isso nao reescreve o codec Python, nao
+introduz WASM AV1 nesta etapa e nao altera o firmware ou o wire format MM1.
+
 ### 29.3.2 Hospedagem e execução no navegador
 
 - Publicar os arquivos estáticos da aplicação em GitHub Pages, servidos por
