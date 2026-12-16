@@ -286,6 +286,15 @@ Com as dependencias instaladas, os testes tambem podem ser executados com:
 python3 -m pytest -q
 ```
 
+Para habilitar o codec AVIF experimental:
+
+```bash
+python3 -m pip install -e '.[local,avif]'
+```
+
+O AVIF e executado no cliente Python com Pillow e suporte AVIF registrado; nao
+ha encoder/decoder AVIF no ESP32 nem atribuicao de `codec_id` MM1 nesta etapa.
+
 ## Aplicacoes TX/RX locais
 
 As aplicacoes locais simulam duas instancias independentes usando UDP em

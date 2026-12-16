@@ -17,6 +17,16 @@ do software ou do protocolo.
 - Classificada a extensao tiled/RLE como codec-aware, sem alterar o wire format
   MM1 v1 ou atribuir novos IDs de codec.
 
+### Issue #74 — codec AVIF experimental standalone
+
+- Adicionados `AvifEncoder` e `AvifDecoder` em Python usando Pillow com suporte
+  AVIF nativo ou `pillow-avif-plugin`.
+- Adicionados parametros explicitos de `quality`, `speed` e `subsampling`,
+  validacao de entradas e erros especificos para suporte ausente ou dados
+  invalidos.
+- Mantido o codec isolado do MM1, sem atribuir `codec_id`, alterar o protocolo
+  ou modificar o firmware MeshCore.
+
 ### WebApp — compatibilidade de payload com receptores BLE
 
 - Alterado o payload MM1 padrão para `143` bytes, mantendo o pacote completo

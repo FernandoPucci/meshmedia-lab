@@ -62,6 +62,7 @@ que a capacidade existe.
 | Codec RGB332 | Issue #38 / Fase 7 | Aprovado | Implementado | `src/meshmedia_lab/codec/rgb332.py`, testes unitarios, pipeline e aplicativos locais |
 | Registro RGB332 no MM1 v1 | Issue #38 / Fase 7 | Aprovado sem alterar layout | Implementado | `media.py` (`codec=0x02`, `levels=0`), `packet.py`, testes UDP locais |
 | Contrato codec/MM1 independente do transporte | Issue #73 | Contrato documentado | Implementado | `docs/transmission-profile.md`, `docs/architecture.md`, `src/meshmedia_lab/codec/README.md`, `tests/unit/test_codec_contract.py` |
+| Codec AVIF de referencia | Issue #74 | Experimental, standalone | Implementado | `src/meshmedia_lab/codec/avif.py`, `tests/unit/test_avif.py`, extra `avif` |
 | RLE byte-oriented standalone | Issue #60 | Formato experimental definido | Implementado standalone | `codec/rle.py`, `tests/unit/test_rle_tiles.py`, `docs/issue-60-audit.md` |
 | Extração de tiles 16x16 | Issue #60 | Utilitário experimental | Implementado standalone | `codec/tiles.py`, `tests/unit/test_rle_tiles.py` |
 | Framing/reassembly tiled | Issue #60 | Extensão tiled v2 com registros empacotados especificada em `docs/tiled-transmission.md` | Implementado localmente | `protocol/tiled.py`, testes unitários, integração do pipeline e WebApp |
