@@ -231,7 +231,7 @@ O contrato experimental e:
 - reconstrução pelos niveis fixos `[0, 36, 73, 109, 146, 182, 219, 255]`
   para vermelho/verde e `[0, 85, 170, 255]` para azul;
 - resize por amostragem inteira com a mesma regra do grayscale;
-- dimensoes independentes dentro de `1..64` na API RGB332;
+- dimensoes independentes dentro de `1..256` na API RGB332;
 - cenarios executados somente em `32x32` e `64x64`;
 - nenhuma compressao, padding, FEC ou transmissao progressiva.
 
@@ -269,10 +269,10 @@ Possíveis resoluções iniciais:
 - 64 × 64
 - 128 × 128
 
-Nesta etapa, cada dimensao deve ser independente e respeitar o limite inicial
-de 128 pixels. A API grayscale atual aplica essa validacao em metadata e
-encoder. Dimensoes maiores e tiling sao futuros e nao fazem parte do protocolo
-ou da implementacao atual.
+Nesta etapa, cada dimensao deve ser independente e respeitar o limite de 256
+pixels. As APIs dos codecs atuais aplicam essa validacao em metadata e encoder.
+O AVIF Tiled usa tiles para a representação espacial; dimensoes maiores que
+256 continuam fora desta etapa.
 
 O sistema deverá permitir experimentar diferentes resoluções dentro desse
 limite e avaliar o equilíbrio entre:
@@ -1449,9 +1449,8 @@ de parametros e a especificacao do RGB332 estao em
 [`docs/transmission-profile.md`](../docs/transmission-profile.md). O harness
 UDP separado continua experimental, mas o caminho MM1 local usa `codec=0x02`.
 
-O limite inicial de 128 x 128 e aplicado pela API grayscale atual, com testes
-para dimensoes minimas, nao quadradas, limites de 128 pixels e rejeicao de
-dimensoes maiores.
+O limite de 256 x 256 e aplicado pelas APIs atuais, com testes para dimensoes
+minimas, nao quadradas, o limite de 256 pixels e rejeicao de dimensoes maiores.
 
 Experimentar:
 
@@ -1849,10 +1848,11 @@ A interface TX deverá permitir:
    Companion correspondente da Heltec V3.
 2. Carregar uma imagem local e apresentar uma pré-visualização.
 3. Selecionar dimensões de saída, inicialmente dentro do limite vigente de
-   128 x 128 pixels (por exemplo, 32 x 32 ou 64 x 64).
+   até 256 x 256 pixels para todos os codecs atuais (por exemplo, 32 x 32,
+   64 x 64, 128 x 128 ou 256 x 256).
 4. Selecionar grayscale/preto e branco ou representação colorida, respeitando
    os limites específicos de cada codec. No estado atual, grayscale aceita até
-   128 x 128 e RGB332 até 64 x 64.
+   grayscale, RGB332 e AVIF/AVIF Tiled até 256 x 256.
 5. Configurar parâmetros explícitos de codificação e payload.
 6. Selecionar o canal/grupo privado MeshCore de destino.
 7. Calcular uma estimativa antes do envio, usando os bytes efetivamente
@@ -2140,9 +2140,8 @@ substituir o material criptográfico do MeshCore.
   implementação browser-only não substitui ensaios com duas placas físicas.
 - Preservar integralmente o codec existente e o wire format MM1 v1. A WebApp
   deve consumir o pipeline implementado; não criar um codec paralelo.
-- RGB332 está implementado no pipeline local, com limite atual de 64 x 64;
-  grayscale aceita até 128 x 128. A interface deve refletir os limites
-  efetivamente disponíveis.
+- RGB332, grayscale e AVIF estão implementados no pipeline local, com limite
+  atual de 256 x 256. A interface deve refletir esse limite comum.
 - A integração FEC/Reed-Solomon existe no pipeline local como extensão opt-in,
   mas não deve ser habilitada por padrão sem decisão específica. ACK/NACK,
   retransmissão de aplicação e transmissão progressiva continuam indisponíveis.
@@ -2227,8 +2226,8 @@ cabeçalho fixo de 20 bytes, offsets u32 e `tile_encoded_length` u32. As flags
 v3 são `0x07` para pacote único, `0x05` para o primeiro, `0x00` para
 intermediário e `0x02` para o último; essa regra não se aplica a v1/v2.
 
-O limite lógico continua 128x128, mas o limite de tiles é 16.384 para permitir
-tiles 1x1. O perfil aceita payload MM1 de 64..144 bytes, até 8.192 partes por
+O limite lógico é 256x256, com no máximo 16.384 tiles e tiles nominais de até
+128x128. O perfil aceita payload MM1 de 64..144 bytes, até 8.192 partes por
 tile, 262.144 bytes por tile, 2 MiB codificados por imagem, 4 MiB por sessão,
 quatro sessões e 16 MiB globais. Antes do descritor, a fila é limitada a 64 KiB
 e 1.024 registros. A chave de sessão é

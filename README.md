@@ -147,12 +147,13 @@ real.
 ### Estado atual do MM1
 
 O formato binario inicial e o protocolo versao `1`. Atualmente o laboratorio ja
-possui encoder e decoder grayscale limitado a 128 x 128, fragmentacao,
+possui encoder e decoder para imagens de até 256 x 256, fragmentacao,
 reassemblagem fora de ordem, cabecalho com metadados e CRC-16/CCITT-FALSE por
 pacote. O transporte validado e local, usando UDP ou memoria, e o canal pode
 simular perda e corrupcao independentes por pacote.
 
-O repositorio tambem contem o codec RGB332 aprovado para `32x32` e `64x64`.
+O repositorio tambem contem o codec RGB332 aprovado, agora com dimensoes de até
+`256x256`, e o caminho AVIF Tiled v3 aceita imagens lógicas de até `256x256`.
 As aplicacoes locais permitem selecionar `--codec grayscale` ou
 `--codec rgb332`; grayscale continua sendo o default.
 
@@ -290,7 +291,7 @@ Com as dependencias instaladas, os testes tambem podem ser executados com:
 python3 -m pytest -q
 ```
 
-Para habilitar o codec AVIF experimental:
+Para habilitar o suporte AVIF:
 
 ```bash
 python3 -m pip install -e '.[local,avif]'

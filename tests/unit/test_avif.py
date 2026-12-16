@@ -74,6 +74,16 @@ class AvifCodecTests(unittest.TestCase):
 
 
 class AvifCodecValidationTests(unittest.TestCase):
+    def test_encoded_image_accepts_256_boundary(self) -> None:
+        encoded = EncodedAvifImage(width=256, height=256, data=b"avif")
+
+        self.assertEqual((encoded.width, encoded.height), (256, 256))
+
+        with self.assertRaisesRegex(AvifEncodingError, "at most 256x256"):
+            EncodedAvifImage(width=257, height=1, data=b"avif")
+        with self.assertRaisesRegex(AvifEncodingError, "at most 256x256"):
+            EncodedAvifImage(width=1, height=257, data=b"avif")
+
     def test_encoded_image_rejects_invalid_dimensions_and_empty_data(self) -> None:
         for kwargs in (
             {"width": 0, "height": 1, "data": b"data"},

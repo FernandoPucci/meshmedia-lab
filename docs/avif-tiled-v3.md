@@ -57,8 +57,8 @@ Inteiros usam ordem de rede (big-endian). O corpo é:
 | `flags` | u8 | `0` |
 | `media_type` | u8 | `0x01` (`IMAGE`) |
 | `codec` | u8 | `0x03` (`AVIF`) |
-| `image_width` | u16 | `1..128` |
-| `image_height` | u16 | `1..128` |
+| `image_width` | u16 | `1..256` |
+| `image_height` | u16 | `1..256` |
 | `levels` | u16 | `0` |
 | `encoded_length` | u32 | soma exata dos bytes dos AVIFs dos tiles |
 | `compression_id` | u8 | `0` (`NONE`) |
@@ -158,14 +158,15 @@ partes é coerente com os payloads suportados e com `total_fragments` MM1 u16
 
 ## 5. Limites e memória
 
-O limite de tiles é **16.384**, não 4.096: uma imagem 128x128 com tiles 1x1
-tem exatamente 16.384 regiões. O limite é igual à área lógica máxima e permite
-qualquer combinação de tile nominal `1..128` dentro de 128x128.
+O limite de tiles é **16.384**. Uma imagem 128x128 com tiles 1x1 tem
+exatamente 16.384 regiões; imagens 256x256 continuam sujeitas a esse limite de
+grade. O perfil permite tiles nominais `1..128` dentro de uma imagem lógica de
+até 256x256.
 
 | Recurso | Limite |
 |---|---:|
-| largura/altura lógica | 128 |
-| área lógica | 16.384 pixels |
+| largura/altura lógica | 256 |
+| área lógica | 65.536 pixels |
 | tile nominal | `1..128` |
 | tiles por sessão | 16.384 |
 | bytes codificados por tile | 262.144 |

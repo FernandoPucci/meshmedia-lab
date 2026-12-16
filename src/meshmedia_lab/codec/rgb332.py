@@ -6,9 +6,8 @@ from typing import TypeAlias
 
 from meshmedia_lab.media import CODEC_RGB332, ImageMetadata
 
-
-MAX_RGB332_WIDTH = 64
-MAX_RGB332_HEIGHT = 64
+MAX_RGB332_WIDTH = 256
+MAX_RGB332_HEIGHT = 256
 
 RgbPixel: TypeAlias = tuple[int, int, int]
 RgbPixelMatrix: TypeAlias = Sequence[Sequence[RgbPixel]]
@@ -189,13 +188,13 @@ def _validate_dimensions(
 
 
 __all__ = [
-    "EncodedRgb332Image",
     "MAX_RGB332_HEIGHT",
     "MAX_RGB332_WIDTH",
+    "EncodedRgb332Image",
     "Rgb332Decoder",
+    "Rgb332DecodingError",
     "Rgb332Encoder",
     "Rgb332EncodingError",
-    "Rgb332DecodingError",
     "RgbPixel",
     "RgbPixelMatrix",
 ]

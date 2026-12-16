@@ -44,8 +44,8 @@ As pastas de fixtures usadas sao:
 | `128x128` | `test-images/128x128` |
 
 O nome historico `62x64` e preservado no repositorio, mas as imagens sao
-redimensionadas para o alvo `64x64`. RGB332 nao e executado em `128x128`,
-porque seu limite atual e `64x64`; AVIF e Grayscale16 continuam aplicaveis.
+redimensionadas para o alvo `64x64`. RGB332 nao foi executado em `128x128`
+nesta rodada historica; os codecs atuais aceitam dimensoes de até `256x256`.
 
 ## Variaveis e metricas
 

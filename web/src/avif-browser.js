@@ -115,11 +115,11 @@ export async function encodeAvif(
     !Number.isInteger(targetWidth)
     || !Number.isInteger(targetHeight)
     || targetWidth < 1
-    || targetWidth > 128
+    || targetWidth > 256
     || targetHeight < 1
-    || targetHeight > 128
+    || targetHeight > 256
   ) {
-    throw new Error("AVIF requer dimensões entre 1 e 128 pixels.");
+    throw new Error("AVIF requer dimensões entre 1 e 256 pixels.");
   }
   if (!Number.isFinite(quality) || quality < 0 || quality > 1) {
     throw new Error("A qualidade AVIF deve estar entre 0 e 1.");

@@ -69,8 +69,7 @@ que a capacidade existe.
 | RLE byte-oriented standalone | Issue #60 | Formato experimental definido | Implementado standalone | `codec/rle.py`, `tests/unit/test_rle_tiles.py`, `docs/issue-60-audit.md` |
 | Extração de tiles 16x16 | Issue #60 | Utilitário experimental | Implementado standalone | `codec/tiles.py`, `tests/unit/test_rle_tiles.py` |
 | Framing/reassembly tiled | Issue #60 | Extensão tiled v2 com registros empacotados especificada em `docs/tiled-transmission.md` | Implementado localmente | `protocol/tiled.py`, testes unitários, integração do pipeline e WebApp |
-| Limite grayscale de 128 x 128 | Ordem de trabalho / Etapa B | Implementado | Implementado | `media.py`, `codec/encoder.py`, `tests/unit/test_codec.py` e `tests/unit/test_protocol.py` |
-| Limite RGB332 de 64 x 64 | Perfil RGB332 / Etapa B | Implementado | Implementado | `codec/rgb332.py`, `tests/unit/test_rgb332.py` e `tests/integration/test_local_apps.py` |
+| Limite de 256 x 256 nos codecs | Ordem de trabalho / Etapa B | Implementado | Implementado | `media.py`, codecs, descritor e testes unitários |
 | Matriz de experimentos | Etapa A / Issue #24 | Executado localmente | Implementado | `experiments/issue-24/reports/final-analysis.md`, 9.450 resultados |
 | Fixtures deterministicas da Issue #24 | Issue #24 | Especificado | Implementado | `benchmarks/issue24/fixtures.py`, testes de seed/paleta e manifest |
 | Executor geral CRC/FEC | Issue #24 / Etapa D | Executado localmente | Implementado experimentalmente | `benchmarks/issue24/`, 9.450 resultados brutos e resumo |
@@ -102,8 +101,8 @@ O MVP local atualmente funciona desta forma:
    recuperacao de fragmentos ausentes.
 6. O simulador atual pode descartar um pacote ou alterar um bit de um pacote,
    usando uma semente para permitir repeticao do experimento.
-7. Grayscale rejeita largura ou altura fora de `1..128`; RGB332 rejeita valores
-   fora de `1..64`. As dimensoes continuam independentes em ambos os codecs.
+7. Grayscale, RGB332 e AVIF/AVIF Tiled aceitam dimensoes independentes em
+   `1..256`.
 
 Consequentemente, uma perda ou uma corrupcao detectada pelo CRC torna a
 transmissao incompleta no caminho legado. Quando `FLAG_FEC=0x08` e usado, o
@@ -557,3 +556,11 @@ O runtime browser-only passou a incluir `application/avif_tiled.py` e
 `meshmedia_lab.application`. Um teste JavaScript fixa a presença desses dois
 assets na lista carregada pelo Pyodide, evitando a falha de importação observada
 na preparação de imagens AVIF Tiled.
+
+## Verificação da expansão AVIF Tiled para 256x256 (2026-12-16)
+
+O limite lógico dos codecs foi ampliado para `256x256`. A expansão não altera o
+cabeçalho MM1 v1 nem o layout dos descritores. A WebApp usa `128x128` como
+valor inicial, mantém AVIF selecionado por padrão, usa Legacy como transmissão
+inicial para reduzir mensagens e não exibe mais o rótulo “experimental” no
+codec AVIF.

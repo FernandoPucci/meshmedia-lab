@@ -53,29 +53,29 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(decoded, packet)
         self.assertEqual(len(packet.to_bytes()), 27)
 
-    def test_metadata_accepts_independent_dimensions_at_128_boundary(self) -> None:
+    def test_metadata_accepts_independent_dimensions_at_256_boundary(self) -> None:
         self.assertEqual(
-            ImageMetadata(width=128, height=1, levels=16).width,
-            128,
+            ImageMetadata(width=256, height=1, levels=16).width,
+            256,
         )
         self.assertEqual(
-            ImageMetadata(width=1, height=128, levels=16).height,
-            128,
+            ImageMetadata(width=1, height=256, levels=16).height,
+            256,
         )
 
-    def test_metadata_rejects_dimensions_above_128(self) -> None:
-        with self.assertRaisesRegex(ValueError, "width must be between 1 and 128"):
-            ImageMetadata(width=129, height=1, levels=16)
+    def test_metadata_rejects_dimensions_above_256(self) -> None:
+        with self.assertRaisesRegex(ValueError, "width must be between 1 and 256"):
+            ImageMetadata(width=257, height=1, levels=16)
 
-        with self.assertRaisesRegex(ValueError, "height must be between 1 and 128"):
-            ImageMetadata(width=1, height=129, levels=16)
+        with self.assertRaisesRegex(ValueError, "height must be between 1 and 256"):
+            ImageMetadata(width=1, height=257, levels=16)
 
     def test_metadata_rejects_zero_and_negative_dimensions(self) -> None:
         for width in (0, -1):
             with self.subTest(width=width):
                 with self.assertRaisesRegex(
                     ValueError,
-                    "width must be between 1 and 128",
+                    "width must be between 1 and 256",
                 ):
                     ImageMetadata(width=width, height=1, levels=16)
 
@@ -83,7 +83,7 @@ class ProtocolTests(unittest.TestCase):
             with self.subTest(height=height):
                 with self.assertRaisesRegex(
                     ValueError,
-                    "height must be between 1 and 128",
+                    "height must be between 1 and 256",
                 ):
                     ImageMetadata(width=1, height=height, levels=16)
 
@@ -117,6 +117,21 @@ class ProtocolTests(unittest.TestCase):
 
         self.assertEqual(metadata.codec, CODEC_AVIF)
         self.assertEqual(metadata.levels, 0)
+
+    def test_avif_metadata_accepts_256_boundary(self) -> None:
+        metadata = ImageMetadata(
+            width=256,
+            height=256,
+            levels=0,
+            codec=CODEC_AVIF,
+        )
+
+        self.assertEqual((metadata.width, metadata.height), (256, 256))
+
+        with self.assertRaisesRegex(ValueError, "width must be between 1 and 256"):
+            ImageMetadata(width=257, height=1, levels=0, codec=CODEC_AVIF)
+        with self.assertRaisesRegex(ValueError, "height must be between 1 and 256"):
+            ImageMetadata(width=1, height=257, levels=0, codec=CODEC_AVIF)
 
     def test_packet_rejects_corruption(self) -> None:
         raw = bytearray(

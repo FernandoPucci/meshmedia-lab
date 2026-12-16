@@ -2,6 +2,7 @@ import inspect
 import unittest
 from dataclasses import replace
 
+from meshmedia_lab.application.avif_tiled import tile_geometries
 from meshmedia_lab.media import CODEC_AVIF, ImageMetadata
 from meshmedia_lab.protocol.avif_tiled import (
     AvifTiledError,
@@ -73,6 +74,17 @@ class AvifTiledDescriptorTests(unittest.TestCase):
             encoded_length=16_384,
         )
         self.assertEqual(current.tile_columns * current.tile_rows, 16_384)
+        self.assertEqual(
+            TransmissionDescriptor.from_bytes(current.to_bytes()), current
+        )
+
+    def test_grid_accepts_256_square_with_default_tile_size(self):
+        current = descriptor(
+            width=256, height=256, tile_width=16, tile_height=16,
+            encoded_length=65_536,
+        )
+
+        self.assertEqual(current.tile_columns * current.tile_rows, 256)
         self.assertEqual(
             TransmissionDescriptor.from_bytes(current.to_bytes()), current
         )
@@ -277,15 +289,20 @@ class AvifTiledGeometryTests(unittest.TestCase):
         self.assertEqual(geometry[3], (4, 2, 1, 1))
 
 
+class AvifTiledApplicationGeometryTests(unittest.TestCase):
+    def test_geometry_accepts_256_square(self):
+        geometries = tile_geometries(256, 256, 16, 16)
+
+        self.assertEqual(len(geometries), 256)
+        self.assertEqual((geometries[-1].x, geometries[-1].y), (240, 240))
+
+
 try:
     from PIL import Image
 except ImportError:  # pragma: no cover
     Image = None
 
-from meshmedia_lab.application.avif_tiled import (
-    AvifTiledEncoder,
-    AvifTiledPipeline,
-)
+from meshmedia_lab.application.avif_tiled import AvifTiledEncoder, AvifTiledPipeline
 from meshmedia_lab.codec.avif import avif_support_available
 
 
