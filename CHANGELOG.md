@@ -35,6 +35,15 @@ do software ou do protocolo.
 - Mantido o descritor inline v1 fora do caminho AVIF por seu comprimento
   codificado variável; nenhum campo do header MM1 v1 foi alterado.
 
+### Issue #76 — benchmark reproduzível de codecs
+
+- Adicionado benchmark JSON/CSV para AVIF, RGB332 e Grayscale16 com as mesmas
+  fixtures aplicáveis em `32x32`, `64x64` e `128x128`.
+- Registrados parâmetros, versões, commit, bytes codificados, custo MM1,
+  fragmentos, overhead, tempos de encode/decode, PSNR e SSIM.
+- Mantido separado o tamanho do arquivo de entrada (`source_file_bytes`) do
+  conteúdo codificado transmitido (`encoded_bytes`).
+
 ### WebApp — compatibilidade de payload com receptores BLE
 
 - Alterado o payload MM1 padrão para `143` bytes, mantendo o pacote completo
