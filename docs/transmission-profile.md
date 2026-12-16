@@ -24,6 +24,7 @@ os valores efetivamente usados em cada transmissao e experimento.
 | Limite de 128 x 128 | Implementado no grayscale; nao inclui tiling |
 | Descritor inline no primeiro fragmento | Implementado localmente como extensao opt-in v1; ADR 0004 |
 | RGB332 | Implementado no codec e no envelope MM1 v1 |
+| AVIF | Implementado standalone e integrado ao MM1 legado; descritor v1 nao aplicavel |
 | Contrato FEC parametrizavel | Implementado; pipeline FEC opt-in integrado |
 | Perfis nomeados ou presets | Futuro; fora desta etapa |
 
@@ -150,7 +151,25 @@ As aplicacoes locais recebem `--codec grayscale|rgb332`. O default permanece
 `grayscale` para preservar o comportamento anterior. `--levels` e usado
 somente pelo grayscale; RGB332 usa sempre `levels=0` no metadata do pacote.
 
-### 3.3 Contrato entre codec e MM1
+### 3.3 AVIF experimental
+
+| Campo | Valor |
+|---|---|
+| `codec_id` | `0x03` |
+| `levels` | `0`, sem niveis discretos |
+| Entrada | Imagem Pillow em 8 bits |
+| Saida | Bytes de um contêiner AVIF valido |
+| Tamanho | Variavel, dependente da imagem e dos parametros |
+| Dimensoes | Cada eixo em `1..128` para integracao MM1 |
+| Modo MM1 | Legado; sem suporte ao descritor inline v1 nesta etapa |
+
+O codec AVIF e executado no cliente Python por Pillow com suporte AVIF nativo ou
+`pillow-avif-plugin`. `quality`, `speed` e `subsampling` sao parametros do
+encoder e nao participam do header MM1. O MM1 transporta os bytes AVIF sem
+interpretar ou modificar seu conteudo; o decoder e executado no cliente
+receptor depois da reassemblagem.
+
+### 3.4 Contrato entre codec e MM1
 
 O codec pertence a aplicacao cliente. O encoder produz bytes codificados e os
 metadados necessarios; o decoder consumidor interpreta esses bytes depois da
@@ -176,9 +195,9 @@ objetos de um codec. A extensao tiled/RLE e diferente: ela e codec-aware e
 permanece uma extensao local separada do contrato opaco do MM1 legado.
 
 O campo `levels` possui semantica definida somente para os codecs registrados
-atualmente: representa os niveis do grayscale e vale `0` para RGB332. Nenhuma
-semantica adicional para codecs futuros sem niveis discretos e inferida nesta
-versao; isso requer registro e compatibilidade explicitos.
+atualmente: representa os niveis do grayscale e vale `0` para RGB332 e AVIF.
+Nenhuma semantica adicional para codecs futuros sem niveis discretos e inferida
+nesta versao; isso requer registro e compatibilidade explicitos.
 
 Um codec futuro precisa de um `codec_id` proprio formalmente registrado. IDs,
 parametros e semantica de campos nao devem ser reutilizados ou atribuidos

@@ -3,6 +3,7 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+from meshmedia_lab.codec.avif import AvifDecoder, AvifEncoder, EncodedAvifImage
 from meshmedia_lab.codec.decoder import ImageDecoder
 from meshmedia_lab.codec.encoder import EncodedImage, ImageEncoder
 from meshmedia_lab.codec.rgb332 import EncodedRgb332Image, Rgb332Decoder, Rgb332Encoder
@@ -14,7 +15,7 @@ from meshmedia_lab.fec import (
     FecTransmission,
     prepare_fec_transmission,
 )
-from meshmedia_lab.media import CODEC_GRAYSCALE_PACKED, CODEC_RGB332
+from meshmedia_lab.media import CODEC_AVIF, CODEC_GRAYSCALE_PACKED, CODEC_RGB332
 from meshmedia_lab.protocol.descriptor import TransmissionDescriptor
 from meshmedia_lab.protocol.fec import (
     FecPacketizer,
@@ -22,8 +23,8 @@ from meshmedia_lab.protocol.fec import (
     FecReassemblyError,
 )
 from meshmedia_lab.protocol.fragmenter import Fragmenter
-from meshmedia_lab.protocol.reassembler import Reassembler, ReassemblyError
 from meshmedia_lab.protocol.packet import Packet
+from meshmedia_lab.protocol.reassembler import Reassembler, ReassemblyError
 from meshmedia_lab.protocol.tiled import (
     DecodedTile,
     TileReassembler,
@@ -34,7 +35,7 @@ from meshmedia_lab.transport.receiver import Receiver
 
 GrayImage = tuple[tuple[int, ...], ...]
 RgbImage = tuple[tuple[tuple[int, int, int], ...], ...]
-ImagePixels = GrayImage | RgbImage
+ImagePixels = GrayImage | RgbImage | object
 
 
 class TransmissionError(RuntimeError):
@@ -67,8 +68,8 @@ class ImagePipeline:
 
     def __init__(
         self,
-        encoder: ImageEncoder | Rgb332Encoder | None = None,
-        decoder: ImageDecoder | Rgb332Decoder | None = None,
+        encoder: ImageEncoder | Rgb332Encoder | AvifEncoder | None = None,
+        decoder: ImageDecoder | Rgb332Decoder | AvifDecoder | None = None,
         fragmenter: Fragmenter | None = None,
         *,
         codec: str = "grayscale",
@@ -80,8 +81,8 @@ class ImagePipeline:
         fec_decoder: FecDecoder | None = None,
         fec_config: FecConfig | None = None,
     ) -> None:
-        if codec not in ("grayscale", "rgb332"):
-            raise ValueError("codec must be 'grayscale' or 'rgb332'")
+        if codec not in ("grayscale", "rgb332", "avif"):
+            raise ValueError("codec must be 'grayscale', 'rgb332' or 'avif'")
         if transmission_mode not in ("legacy", "descriptor"):
             raise ValueError("transmission_mode must be 'legacy' or 'descriptor'")
         fec_values = (fec_encoder, fec_decoder, fec_config)
@@ -96,10 +97,20 @@ class ImagePipeline:
             encoder = (
                 ImageEncoder(width=width, height=height, levels=levels)
                 if codec == "grayscale"
-                else Rgb332Encoder(width=width, height=height)
+                else (
+                    Rgb332Encoder(width=width, height=height)
+                    if codec == "rgb332"
+                    else AvifEncoder()
+                )
             )
         if decoder is None:
-            decoder = ImageDecoder() if codec == "grayscale" else Rgb332Decoder()
+            decoder = (
+                ImageDecoder()
+                if codec == "grayscale"
+                else Rgb332Decoder()
+                if codec == "rgb332"
+                else AvifDecoder()
+            )
         self.encoder = encoder
         self.decoder = decoder
         self.fragmenter = fragmenter or Fragmenter()
@@ -213,6 +224,12 @@ class ImagePipeline:
             )
         elif metadata.codec == CODEC_RGB332:
             reconstructed = EncodedRgb332Image(
+                width=metadata.width,
+                height=metadata.height,
+                data=encoded_data,
+            )
+        elif metadata.codec == CODEC_AVIF:
+            reconstructed = EncodedAvifImage(
                 width=metadata.width,
                 height=metadata.height,
                 data=encoded_data,

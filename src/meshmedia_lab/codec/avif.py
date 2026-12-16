@@ -12,6 +12,13 @@ from dataclasses import dataclass
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
+from meshmedia_lab.media import (
+    CODEC_AVIF,
+    MAX_IMAGE_HEIGHT,
+    MAX_IMAGE_WIDTH,
+    ImageMetadata,
+)
+
 if TYPE_CHECKING:
     from PIL.Image import Image as PillowImage
 
@@ -43,6 +50,10 @@ class EncodedAvifImage:
             raise AvifEncodingError("AVIF width must be a positive integer")
         if type(self.height) is not int or self.height <= 0:
             raise AvifEncodingError("AVIF height must be a positive integer")
+        if self.width > MAX_IMAGE_WIDTH or self.height > MAX_IMAGE_HEIGHT:
+            raise AvifEncodingError(
+                f"AVIF dimensions must be at most {MAX_IMAGE_WIDTH}x{MAX_IMAGE_HEIGHT}"
+            )
         try:
             data = bytes(self.data)
         except (TypeError, ValueError) as error:
@@ -50,6 +61,17 @@ class EncodedAvifImage:
         if not data:
             raise AvifEncodingError("AVIF data cannot be empty")
         object.__setattr__(self, "data", data)
+
+    @property
+    def metadata(self) -> ImageMetadata:
+        """Return the MM1 metadata used by the legacy AVIF path."""
+
+        return ImageMetadata(
+            width=self.width,
+            height=self.height,
+            levels=0,
+            codec=CODEC_AVIF,
+        )
 
 
 class AvifEncoder:

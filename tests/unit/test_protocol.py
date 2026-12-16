@@ -1,6 +1,6 @@
 import unittest
 
-from meshmedia_lab.media import CODEC_RGB332, ImageMetadata
+from meshmedia_lab.media import CODEC_AVIF, CODEC_RGB332, ImageMetadata
 from meshmedia_lab.protocol.crc import crc16
 from meshmedia_lab.protocol.fragmenter import Fragmenter
 from meshmedia_lab.protocol.packet import (
@@ -106,6 +106,17 @@ class ProtocolTests(unittest.TestCase):
                 levels=16,
                 codec=CODEC_RGB332,
             )
+
+    def test_avif_metadata_uses_zero_levels(self) -> None:
+        metadata = ImageMetadata(
+            width=32,
+            height=32,
+            levels=0,
+            codec=CODEC_AVIF,
+        )
+
+        self.assertEqual(metadata.codec, CODEC_AVIF)
+        self.assertEqual(metadata.levels, 0)
 
     def test_packet_rejects_corruption(self) -> None:
         raw = bytearray(
