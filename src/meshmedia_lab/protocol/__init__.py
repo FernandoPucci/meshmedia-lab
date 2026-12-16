@@ -23,6 +23,17 @@ from .packet import (
     PacketError,
 )
 from .reassembler import Reassembler, ReassemblyError
+from .avif_tiled import (
+    AvifTiledError,
+    CompleteEncodedTile,
+    EncodedTileBytes,
+    ReassemblyBudget,
+    TileBytePacketizer,
+    TileBytePart,
+    TileByteReassembler,
+    TileByteState,
+    packetize_tile_bytes,
+)
 from .tiled import (
     DecodedTile,
     TilePart,
@@ -56,6 +67,14 @@ __all__ = [
     "PacketError",
     "Reassembler",
     "ReassemblyError",
+    "AvifTiledError",
+    "CompleteEncodedTile",
+    "EncodedTileBytes",
+    "ReassemblyBudget",
+    "TileBytePacketizer",
+    "TileBytePart",
+    "TileByteReassembler",
+    "TileByteState",
     "TransmissionDescriptor",
     "DecodedTile",
     "TilePart",
@@ -68,4 +87,5 @@ __all__ = [
     "parse_tile_records",
     "transmission_stats",
     "crc16",
+    "packetize_tile_bytes",
 ]

@@ -78,6 +78,10 @@ que a capacidade existe.
 | Metricas de mensagens e conclusao | Issue #24 | Especificado | Implementado | `benchmarks/issue24/runner.py`, JSON/CSV e testes |
 | Comparacao visual Issue #24 | Issue #24 | Especificado | Implementado | `benchmarks/issue24/viewer.py`, viewer local com nearest-neighbor |
 | WebApp browser-only TX/RX | SDD seção 29 / Issue #39 | PoC serial/Bluetooth/texto/imagem definida | Parcial | `web/` PoC `0.1.0` com Pyodide (`web/src/pyodide-codec.js`), codec/protocolo Python, preparação/estimativa MM1, payload padrão BLE-safe de 143 bytes, tooltips de parâmetros, dados binários de canal, metadados da primeira mensagem, diagnóstico com data/hora, sessão/deduplicação (`web/src/incoming-image-session.js`) e reassemblagem após todos os fragmentos, referência numérica do canal selecionado, `SELF_INFO`/`SET_ADVERT_NAME`, seleção Web Serial/Web Bluetooth, canais e Docker Compose; sem hardware validado, FEC ou retransmissão |
+| Especificação AVIF Tiled v3 | Issue #83 | Formalizada em `docs/avif-tiled-v3.md`; wire format novo separado de v1/v2 | Implementado | Descritor v3, TL v3, limites, sessões, subsampling, vetores e compatibilidade documentados |
+| Packetização e reassembly AVIF Tiled v3 | Issue #84 | Contrato v3 implementado | Implementado localmente | `protocol/avif_tiled.py`, testes normativos de framing, ordem, duplicatas, conflitos, limites, quarentena e CRC |
+| Codec e renderização progressiva AVIF Tiled v3 | Issue #84 | Tiles AVIF independentes e entrega progressiva | Implementado localmente | `application/avif_tiled.py`, `application/render.py`, testes dos quatro subsamplings e pipeline local; hardware MeshCore não validado |
+| WebApp AVIF Tiled v3 | Issue #84 | Encoder Canvas/WASM + framing Pyodide | Parcial | `web/src/app.js`, `web/src/pyodide-codec.js`; carregamento/sintaxe e testes JS locais, sem teste físico BLE/Companion |
 | Auditoria técnica da Issue #65 | Issue #65 / Fase 0 | Fatos, hipóteses e validações separados | Implementado documentalmente | `docs/issue-65-audit.md`; `sendChannelData()` confirma apenas resposta local, path completo não é exposto no recebimento e reverse-path permanece bloqueado |
 | Transmission Pacer da Issue #65 | Issue #65 / Fase 1 | FIXED, JITTER e ADAPTIVE com sinais locais conservadores | Implementado | `web/src/transmission-pacer.js`, `web/test/transmission-pacer.test.js`; sem dependência de ACK ou entrega remota |
 | ACK de imagem e indicação de caminho | Issue #65 / WebApp | Investigado; ACK de aplicação indisponível para `GRP_DATA` | Parcial | `web/src/meshcore-delivery.js`, `docs/issue-65-audit.md`; `SendConfirmed` é ACK de mensagem direta, não associável aos fragmentos MM1 |
@@ -511,3 +515,37 @@ git diff --check
 Resultado: 58 testes JavaScript, 171 testes Python e checagens de sintaxe/diff
 passaram. A validação ainda não cobre Chrome Android, Bluetooth físico,
 Companion ou entrega por rádio.
+
+## Verificação das Issues #83/#84 — BUILD local
+
+A especificação formal e a implementação local do AVIF Tiled v3 foram
+verificadas sem alterar os vetores ou o comportamento dos caminhos MM1 v1 e
+tiled/RLE v2:
+
+```bash
+PYTHONPATH=src:. python3 -m unittest discover -s tests -p 'test_*.py'
+python3 -m pytest -q
+ruff check src/meshmedia_lab/protocol/avif_tiled.py \
+  src/meshmedia_lab/application/avif_tiled.py \
+  src/meshmedia_lab/protocol/descriptor.py \
+  src/meshmedia_lab/application/render.py \
+  tests/unit/test_avif_tiled.py
+cd web && npm test
+cd ..
+for file in web/src/*.js; do node --check "$file"; done
+git diff --check
+```
+
+Resultado: 190 testes Python passaram (377 subtests no pytest), 60 testes
+JavaScript passaram, Ruff e checagens de sintaxe passaram e o diff não possui
+whitespace inválido. O pytest emitiu somente o warning de depreciação do
+plugin `anyio`. Os testes v3 cobrem os payloads 64, 143 e 144, offsets, flags,
+CRC, ordem reversa, duplicatas, conflitos, partes ausentes, registros antes do
+descritor, expiração/quarentena, colisões, orçamento de memória, bordas,
+dimensões variadas, os quatro subsamplings e decodificação independente.
+
+Um smoke test Chrome headless carregou a página servida localmente e confirmou
+a opção AVIF Tiled v3. Não há ainda teste automatizado de uma transação v3
+com Pyodide dentro do navegador, nem validação com BLE/USB, Companion, duas
+estações ou rádio MeshCore. Esses limites não são apresentados como suporte
+físico implementado.

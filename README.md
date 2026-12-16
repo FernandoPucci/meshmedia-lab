@@ -190,6 +190,8 @@ Documentacao complementar:
   locais e artefatos visuais do experimento RGB332.
 - [`docs/avif-benchmark.md`](docs/avif-benchmark.md): benchmark reproduzivel
   entre AVIF, RGB332 e Grayscale16.
+- [`docs/avif-tiled-v3.md`](docs/avif-tiled-v3.md): especificacao formal do
+  AVIF Tiled v3, limites, sessoes, vetores e fluxo progressivo (#83/#84).
 - [`docs/meshcore-reference.md`](docs/meshcore-reference.md): formato MeshCore, limites de pacote e encaixe do MM1.
 - [`docs/error-control.md`](docs/error-control.md): CRC, FEC, Reed-Solomon e plano de afericao.
 - [`docs/references.md`](docs/references.md): referencias academicas, normativas e tecnicas.
@@ -296,6 +298,12 @@ python3 -m pip install -e '.[local,avif]'
 
 O AVIF e executado no cliente Python com Pillow e suporte AVIF registrado; nao
 ha encoder/decoder AVIF no ESP32 nem atribuicao de `codec_id` MM1 nesta etapa.
+
+O AVIF Tiled v3 está implementado no pipeline Python local: cada tile é um
+bitstream AVIF completo, o framing/reassembly trabalha somente com bytes e o
+renderer entrega tiles progressivamente. A WebApp possui o caminho incremental
+Canvas/WASM + Pyodide para o mesmo framing; a interoperabilidade com hardware
+MeshCore ainda não foi validada.
 
 ## Aplicacoes TX/RX locais
 

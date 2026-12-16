@@ -119,6 +119,46 @@ test("rejects inconsistent metadata from a packet in the same image", () => {
   );
 });
 
+test("rejects a conflicting duplicate instead of mixing bytes", () => {
+  const session = createIncomingImageSession({
+    channelIdx: 0,
+    inspection: inspection(0),
+    receivedAt: new Date(),
+  });
+  recordIncomingImagePacket(session, {
+    rawPacket: [1, 2],
+    inspection: inspection(0),
+    receivedAt: new Date(),
+  });
+
+  assert.throws(
+    () => recordIncomingImagePacket(session, {
+      rawPacket: [1, 3],
+      inspection: inspection(0),
+      receivedAt: new Date(),
+    }),
+    /Duplicata conflitante/,
+  );
+});
+
+test("keeps an expired image session in quarantine", () => {
+  const session = createIncomingImageSession({
+    channelIdx: 0,
+    inspection: inspection(0),
+    receivedAt: new Date(),
+  });
+  session.quarantined = true;
+
+  assert.throws(
+    () => recordIncomingImagePacket(session, {
+      rawPacket: [1],
+      inspection: inspection(1),
+      receivedAt: new Date(),
+    }),
+    /quarentena/,
+  );
+});
+
 test("invalidates hop information when fragments report different paths", () => {
   const session = createIncomingImageSession({
     channelIdx: 0,

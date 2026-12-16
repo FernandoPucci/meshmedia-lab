@@ -53,6 +53,7 @@ export function createIncomingImageSession({
     pathInfo: decodeReceivedPath(pathLen),
     snr: typeof snr === "number" ? snr : null,
     packets: new Map(),
+    decodedTiles: new Set(),
     firstReceivedAt: receivedAt,
     lastReceivedAt: receivedAt,
     firstFragmentReceivedAt:
@@ -71,9 +72,21 @@ export function recordIncomingImagePacket(
   },
 ) {
   assertCompatiblePacket(session, inspection);
+  if (session.quarantined) {
+    throw new Error("A sessão de imagem expirou e está em quarentena.");
+  }
 
   const fragmentNumber = inspection.fragment_number;
   const duplicate = session.packets.has(fragmentNumber);
+  if (duplicate) {
+    const previous = session.packets.get(fragmentNumber);
+    if (
+      previous.length !== rawPacket.length
+      || previous.some((value, index) => value !== rawPacket[index])
+    ) {
+      throw new Error("Duplicata conflitante invalida a sessão de imagem.");
+    }
+  }
   if (!duplicate) {
     session.packets.set(fragmentNumber, rawPacket);
   }
