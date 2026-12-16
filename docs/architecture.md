@@ -66,6 +66,12 @@ codec.
 - `apps/local` fornece executaveis de validacao, sem ser parte do codec.
 - O codec RGB332 aprovado usa o envelope MM1 v1 existente; o harness UDP
   experimental continua disponivel apenas para validacao local separada.
+- O codec e responsabilidade da aplicacao cliente. No modo legado, `protocol`
+  transporta bytes opacos e valida somente o envelope, metadados de protocolo
+  e CRC; ele nao interpreta pixels nem chama encoder/decoder.
+- O `Transmission Descriptor` v1 e uma extensao com validacao especifica dos
+  codecs atualmente registrados. A extensao tiled/RLE e codec-aware e nao deve
+  ser confundida com o contrato generico do MM1 legado.
 
 ## Fluxo TX/RX local
 
@@ -108,6 +114,11 @@ Por isso, cada pacote transporta:
 
 O overhead atual e intencionalmente visivel nos logs. A otimizacao do
 cabecalho fica para depois da medicao, conforme o SDD.
+
+O campo `codec` identifica a representacao que a aplicacao deve interpretar:
+`0x01` para grayscale packed e `0x02` para RGB332. Grayscale16 usa `0x01` com
+`levels=16`; nao existe um ID separado. Um codec futuro precisa de registro
+proprio e nao recebe um ID implicitamente nesta etapa.
 
 ## Modos de transmissao MM1 v1
 

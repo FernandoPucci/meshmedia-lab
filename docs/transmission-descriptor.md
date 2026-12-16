@@ -4,6 +4,13 @@ Contrato da extensao inline da Issue #17, conforme ADR 0004. O estado de entrega
 esta em `implementation-status.md`. Nenhum header, campo existente, FIRST/LAST
 ou algoritmo CRC e removido ou reinterpretado.
 
+O descritor v1 nao e um registro universal de codecs. A implementacao atual
+conhece Grayscale packed (`codec=0x01`) e RGB332 (`codec=0x02`) e valida o
+comprimento derivado dessas representacoes. Codecs desconhecidos, inclusive um
+futuro codec de tamanho variavel como AVIF, devem ser rejeitados neste caminho
+ate que uma extensao compativel seja especificada. O modo legado continua sendo
+o caminho para transportar bytes opacos sem essa validacao codec-aware.
+
 ## 1. Envelope e selecao explicita
 
 O header continua big-endian com 19 bytes:
