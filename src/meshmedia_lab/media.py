@@ -6,6 +6,7 @@ PROTOCOL_VERSION = 1
 MEDIA_TYPE_IMAGE = 0x01
 CODEC_GRAYSCALE_PACKED = 0x01
 CODEC_RGB332 = 0x02
+CODEC_AVIF = 0x03
 MAX_IMAGE_WIDTH = 128
 MAX_IMAGE_HEIGHT = 128
 
@@ -26,9 +27,9 @@ class ImageMetadata:
             raise ValueError(f"width must be between 1 and {MAX_IMAGE_WIDTH}")
         if not 1 <= self.height <= MAX_IMAGE_HEIGHT:
             raise ValueError(f"height must be between 1 and {MAX_IMAGE_HEIGHT}")
-        if self.codec == CODEC_RGB332:
+        if self.codec in (CODEC_RGB332, CODEC_AVIF):
             if self.levels != 0:
-                raise ValueError("RGB332 metadata must use levels=0")
+                raise ValueError("RGB332 and AVIF metadata must use levels=0")
         elif not 2 <= self.levels <= 256 or self.levels & (self.levels - 1):
             raise ValueError(
                 "levels must be a power of two between 2 and 256, "

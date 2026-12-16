@@ -3,9 +3,10 @@
 __version__ = "0.1.0"
 
 from .application.pipeline import ImagePipeline, TransmissionResult
-from .media import CODEC_GRAYSCALE_PACKED, CODEC_RGB332, ImageMetadata
+from .media import CODEC_AVIF, CODEC_GRAYSCALE_PACKED, CODEC_RGB332, ImageMetadata
 
 __all__ = [
+    "CODEC_AVIF",
     "CODEC_GRAYSCALE_PACKED",
     "CODEC_RGB332",
     "ImageMetadata",

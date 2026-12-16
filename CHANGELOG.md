@@ -27,6 +27,14 @@ do software ou do protocolo.
 - Mantido o codec isolado do MM1, sem atribuir `codec_id`, alterar o protocolo
   ou modificar o firmware MeshCore.
 
+### Issue #75 — integração AVIF no fluxo MM1 legado
+
+- Registrado `codec_id=0x03` para AVIF, com `levels=0`.
+- Integrado o encoder/decoder AVIF ao `ImagePipeline` usando fragmentação e
+  reassemblagem MM1 sem alterar os bytes AVIF.
+- Mantido o descritor inline v1 fora do caminho AVIF por seu comprimento
+  codificado variável; nenhum campo do header MM1 v1 foi alterado.
+
 ### WebApp — compatibilidade de payload com receptores BLE
 
 - Alterado o payload MM1 padrão para `143` bytes, mantendo o pacote completo

@@ -6,10 +6,11 @@ ou algoritmo CRC e removido ou reinterpretado.
 
 O descritor v1 nao e um registro universal de codecs. A implementacao atual
 conhece Grayscale packed (`codec=0x01`) e RGB332 (`codec=0x02`) e valida o
-comprimento derivado dessas representacoes. Codecs desconhecidos, inclusive um
-futuro codec de tamanho variavel como AVIF, devem ser rejeitados neste caminho
-ate que uma extensao compativel seja especificada. O modo legado continua sendo
-o caminho para transportar bytes opacos sem essa validacao codec-aware.
+comprimento derivado dessas representacoes. AVIF (`codec=0x03`) e registrado
+somente para o modo legado: por possuir tamanho codificado variavel, continua
+sendo rejeitado pelo descritor v1. Codecs desconhecidos e futuras extensoes
+codec-aware exigem uma decisao compativel especifica. O modo legado continua
+sendo o caminho para transportar bytes opacos sem essa validacao.
 
 ## 1. Envelope e selecao explicita
 

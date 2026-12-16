@@ -9,6 +9,7 @@ from meshmedia_lab.codec.avif import (
     EncodedAvifImage,
     avif_support_available,
 )
+from meshmedia_lab.media import CODEC_AVIF
 
 try:
     from PIL import Image
@@ -40,6 +41,8 @@ class AvifCodecTests(unittest.TestCase):
         ).encode(source)
 
         self.assertEqual((encoded.width, encoded.height), (3, 2))
+        self.assertEqual(encoded.metadata.codec, CODEC_AVIF)
+        self.assertEqual(encoded.metadata.levels, 0)
         self.assertEqual(encoded.data[4:8], b"ftyp")
         self.assertIn(b"avif", encoded.data[8:32])
 

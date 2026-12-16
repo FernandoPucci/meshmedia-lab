@@ -116,9 +116,10 @@ O overhead atual e intencionalmente visivel nos logs. A otimizacao do
 cabecalho fica para depois da medicao, conforme o SDD.
 
 O campo `codec` identifica a representacao que a aplicacao deve interpretar:
-`0x01` para grayscale packed e `0x02` para RGB332. Grayscale16 usa `0x01` com
-`levels=16`; nao existe um ID separado. Um codec futuro precisa de registro
-proprio e nao recebe um ID implicitamente nesta etapa.
+`0x01` para grayscale packed, `0x02` para RGB332 e `0x03` para AVIF no caminho
+legado. Grayscale16 usa `0x01` com `levels=16`; nao existe um ID separado.
+AVIF usa `levels=0` e nao participa do descritor v1 nesta etapa. Um codec futuro
+precisa de registro proprio e nao recebe um ID implicitamente.
 
 ## Modos de transmissao MM1 v1
 

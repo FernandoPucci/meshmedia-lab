@@ -1,6 +1,7 @@
 import unittest
 
 from meshmedia_lab.application.pipeline import ImagePipeline, TransmissionError
+from meshmedia_lab.codec.avif import avif_support_available
 from meshmedia_lab.codec.encoder import ImageEncoder
 from meshmedia_lab.fec import (
     FecConfig,
@@ -10,6 +11,15 @@ from meshmedia_lab.fec import (
     ReedSolomonEncoder,
 )
 from meshmedia_lab.protocol.fragmenter import Fragmenter
+from meshmedia_lab.protocol.reassembler import Reassembler
+
+try:
+    from PIL import Image
+except ImportError:  # pragma: no cover - exercised without the local extra
+    Image = None
+
+
+AVIF_AVAILABLE = Image is not None and avif_support_available()
 
 
 class ImagePipelineTests(unittest.TestCase):
@@ -104,6 +114,37 @@ class ImagePipelineTests(unittest.TestCase):
         self.assertEqual(result.encoded_size, 4)
         self.assertEqual(result.packets_sent, 4)
         self.assertEqual(result.packets_received, 4)
+
+    @unittest.skipUnless(AVIF_AVAILABLE, "AVIF support is not installed")
+    def test_pipeline_transmits_and_reconstructs_avif(self) -> None:
+        source = Image.new("RGB", (8, 6))
+        source.putdata(
+            tuple(
+                ((x * 31) % 256, (y * 41) % 256, ((x + y) * 17) % 256)
+                for y in range(6)
+                for x in range(8)
+            )
+        )
+        pipeline = ImagePipeline(
+            codec="avif",
+            fragmenter=Fragmenter(max_payload_size=64),
+        )
+        encoded = pipeline.encoder.encode(source)
+        packets = pipeline.fragmenter.fragment(
+            encoded.data,
+            image_id=75,
+            metadata=encoded.metadata,
+        )
+        receiver = Reassembler()
+        for packet in reversed(packets):
+            receiver.add(packet)
+
+        result = pipeline.transmit(source, image_id=75)
+
+        self.assertEqual(receiver.assemble(), encoded.data)
+        self.assertEqual(result.image.size, source.size)
+        self.assertGreater(result.packets_sent, 1)
+        self.assertEqual(result.packets_sent, result.packets_received)
 
     def test_grayscale_fec_recovers_source_after_symbol_losses(self) -> None:
         pipeline = ImagePipeline(

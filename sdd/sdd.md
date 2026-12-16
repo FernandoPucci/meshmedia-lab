@@ -245,9 +245,11 @@ envelope MM1 sao calculados com payload de 64 bytes.
 O contrato de codec e independente do transporte: a aplicacao cliente codifica
 e decodifica, enquanto o MM1 legado fragmenta, valida o envelope/CRC e
 reassembla bytes opacos. `codec=0x01` com `levels=16` identifica Grayscale16;
-`codec=0x02` com `levels=0` identifica RGB332. O descritor inline v1 valida
-somente esses codecs registrados atualmente. Codecs futuros precisam de registro
-proprio, e nenhum ID ou semantica nova e atribuido nesta etapa.
+`codec=0x02` com `levels=0` identifica RGB332; `codec=0x03` com `levels=0`
+identifica AVIF no modo legado. O descritor inline v1 valida somente Grayscale
+packed e RGB332 por exigirem comprimento derivavel. Codecs futuros precisam de
+registro proprio, e nenhum ID adicional ou semantica nova e atribuido nesta
+etapa.
 
 As aplicacoes devem permitir selecionar explicitamente `grayscale` ou `rgb332`.
 O default continua sendo grayscale e os parametros `levels` nao devem ser
