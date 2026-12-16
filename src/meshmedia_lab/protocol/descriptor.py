@@ -51,15 +51,15 @@ def expected_encoded_length(metadata: ImageMetadata) -> int:
     if metadata.media_type != MEDIA_TYPE_IMAGE:
         raise DescriptorError("unsupported descriptor media type")
     if metadata.codec == CODEC_GRAYSCALE_PACKED:
-        if not 1 <= metadata.width <= 128 or not 1 <= metadata.height <= 128:
-            raise DescriptorError("grayscale dimensions must be between 1 and 128")
+        if not 1 <= metadata.width <= 256 or not 1 <= metadata.height <= 256:
+            raise DescriptorError("grayscale dimensions must be between 1 and 256")
         if metadata.levels not in (2, 4, 8, 16, 256):
             raise DescriptorError("unsupported grayscale levels")
         bits = metadata.width * metadata.height * (metadata.levels.bit_length() - 1)
         return (bits + 7) // 8
     if metadata.codec == CODEC_RGB332:
-        if not 1 <= metadata.width <= 64 or not 1 <= metadata.height <= 64:
-            raise DescriptorError("RGB332 dimensions must be between 1 and 64")
+        if not 1 <= metadata.width <= 256 or not 1 <= metadata.height <= 256:
+            raise DescriptorError("RGB332 dimensions must be between 1 and 256")
         if metadata.levels != 0:
             raise DescriptorError("RGB332 descriptor requires levels=0")
         return metadata.width * metadata.height

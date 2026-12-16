@@ -21,7 +21,7 @@ os valores efetivamente usados em cada transmissao e experimento.
 |---|---|
 | MM1 v1 sem descritor | Implementado como baseline local |
 | Grayscale packed | Implementado com codec `0x01` |
-| Limite de 128 x 128 | Implementado no grayscale; nao inclui tiling |
+| Limite de 256 x 256 | Implementado nos codecs grayscale, RGB332 e AVIF |
 | Descritor inline no primeiro fragmento | Implementado localmente como extensao opt-in v1; ADR 0004 |
 | RGB332 | Implementado no codec e no envelope MM1 v1 |
 | AVIF | Implementado standalone e integrado ao MM1 legado; descritor v1 nao aplicavel |
@@ -44,8 +44,8 @@ efetivos sao os definidos pelo cabecalho existente em
 | `transmission_id` (`image_id` no v1) | `uint16` | `0..65535` | Implementado |
 | `media_type` | `uint8` | `0x01 = IMAGE` | Implementado |
 | `codec_id` | `uint8` | `0x01` grayscale; `0x02` RGB332 | Implementado para os codecs atuais; registro extensível ainda parcial |
-| `width` | `uint16` no v1 | Grayscale `1..128`; RGB332 `1..64`, independente de `height` | Implementado com limite por codec |
-| `height` | `uint16` no v1 | Grayscale `1..128`; RGB332 `1..64`, independente de `width` | Implementado com limite por codec |
+| `width` | `uint16` no v1 | Grayscale, RGB332 e AVIF/AVIF Tiled `1..256`, independente de `height` | Implementado |
+| `height` | `uint16` no v1 | Grayscale, RGB332 e AVIF/AVIF Tiled `1..256`, independente de `width` | Implementado |
 | `levels` | `uint16` no v1 | Grayscale: niveis validos; RGB332: `0` (nao aplicavel) | Implementado por codec |
 | `codec_parameters` | bytes versionados | Comprimento zero no descritor v1; levels parametriza grayscale | Implementado vazio; extras rejeitados |
 | `encoded_length` | `uint32` big-endian no descritor | Obrigatorio e igual ao tamanho derivado do codec | Implementado no modo descriptor |
@@ -55,13 +55,13 @@ efetivos sao os definidos pelo cabecalho existente em
 | `fec_config` | estrutura explicita | Sem FEC no baseline | Contrato, preparacao TX e recuperacao RX implementados |
 
 `width` e `height` nao formam uma proporcao obrigatoria. Imagens retangulares
-sao validas. A area maxima inicial e, portanto, `128 x 128`; nao ha tiling nem
-composicao automatica de imagens maiores nesta fase.
+sao validas. A area maxima atual e `256 x 256`; o AVIF Tiled v3 usa tiling
+espacial nessa área, sem alterar o envelope MM1 v1.
 
-O limite de 128 pixels e aplicado independentemente a largura e a altura por
-`ImageMetadata`, `ImageEncoder` e `EncodedImage`. Dimensoes maiores sao
-rejeitadas antes de criar ou aceitar uma representacao grayscale. A regra nao
-introduz tiling nem altera os campos de duas bytes do cabecalho MM1 v1.
+O limite de 256 pixels e aplicado independentemente a largura e a altura por
+`ImageMetadata` e pelos codecs atuais. Dimensoes maiores sao rejeitadas antes
+de criar ou aceitar uma representacao. A regra nao altera os campos de dois
+bytes do cabecalho MM1 v1.
 
 ## 3. Registro de codecs
 
@@ -142,16 +142,15 @@ Essa escolha preserva os extremos e permanece alinhada ao decoder grayscale.
 Ela pode ser substituida em experimento posterior, desde que a politica de
 quantizacao e reconstrucao seja versionada e registrada nos resultados.
 
-O limite RGB332 nesta implementacao e de 64 pixels por dimensao. Os cenarios
-avaliados nesta Issue sao `32x32` e `64x64`; `128x128` nao faz parte desta
-rodada. A API aceita dimensoes independentes dentro de `1..64`, sem introduzir
-tiling ou alterar o limite global documentado para o grayscale.
+O limite RGB332 nesta implementacao e de 256 pixels por dimensao. Os cenarios
+historicos avaliados nesta Issue sao `32x32` e `64x64`; a API agora aceita
+dimensoes independentes dentro de `1..256`, sem alterar o wire format.
 
 As aplicacoes locais recebem `--codec grayscale|rgb332`. O default permanece
 `grayscale` para preservar o comportamento anterior. `--levels` e usado
 somente pelo grayscale; RGB332 usa sempre `levels=0` no metadata do pacote.
 
-### 3.3 AVIF experimental
+### 3.3 AVIF
 
 | Campo | Valor |
 |---|---|
@@ -160,7 +159,7 @@ somente pelo grayscale; RGB332 usa sempre `levels=0` no metadata do pacote.
 | Entrada | Imagem Pillow em 8 bits |
 | Saida | Bytes de um contêiner AVIF valido |
 | Tamanho | Variavel, dependente da imagem e dos parametros |
-| Dimensoes | Cada eixo em `1..128` para integracao MM1 |
+| Dimensoes | Cada eixo em `1..256` para integracao MM1 |
 | Modo MM1 | Legado; sem suporte ao descritor inline v1 nesta etapa |
 
 O codec AVIF e executado no cliente Python por Pillow com suporte AVIF nativo ou

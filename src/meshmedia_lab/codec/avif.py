@@ -52,7 +52,8 @@ class EncodedAvifImage:
             raise AvifEncodingError("AVIF height must be a positive integer")
         if self.width > MAX_IMAGE_WIDTH or self.height > MAX_IMAGE_HEIGHT:
             raise AvifEncodingError(
-                f"AVIF dimensions must be at most {MAX_IMAGE_WIDTH}x{MAX_IMAGE_HEIGHT}"
+                "AVIF dimensions must be at most "
+                f"{MAX_IMAGE_WIDTH}x{MAX_IMAGE_HEIGHT}"
             )
         try:
             data = bytes(self.data)

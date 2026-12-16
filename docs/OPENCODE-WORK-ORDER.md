@@ -4,7 +4,8 @@
 - **Abordagem:** Specification-Driven Development (SDD).
 - **Estado deste documento:** requisitos e plano de trabalho; as entregas das Issues #19, #20, #21 e #22 estao registradas na matriz de implementacao.
 - **Baseline conhecida:** protocolo binario MM1 v1; implementacao Python 0.1.0; SDD 0.9.2-draft.
-- **Limite inicial de imagem:** 128 x 128 pixels.
+- **Limite de imagem:** todos os codecs atuais podem usar até 256 x 256; a
+  WebApp usa 128 x 128 como valor inicial.
 
 Este documento complementa o SDD e nao o substitui. Antes de alterar codigo, conferir o estado real da branch e os documentos atuais. Atualizar a matriz de implementacao e o changelog quando houver mudanca efetiva.
 
@@ -23,7 +24,7 @@ Este documento complementa o SDD e nao o substitui. Antes de alterar codigo, con
 ### 1.2 Dimensoes de imagem
 
 - A largura e a altura devem ser parametros independentes.
-- O limite maximo inicial e **128 pixels de largura por 128 pixels de altura**.
+- O limite maximo atual e **256 pixels de largura por 256 pixels de altura**.
 - Sao permitidas imagens nao quadradas, desde que cada dimensao respeite o limite.
 - A validacao deve rejeitar dimensoes acima do limite, com erro claro.
 - Nao introduzir nesta etapa composicao automatica de imagens maiores.
@@ -127,12 +128,15 @@ O protocolo e os codecs nao devem depender de UDP ou MeshCore.
 ### Etapa B — codecs e dimensoes
 
 1. Preservar o codec grayscale atual e seus testes.
-2. Ajustar a API para largura e altura independentes, com limite maximo de 128 x 128.
-3. Implementar testes para dimensoes minimas, nao quadradas, 128 x 128 e rejeicao de dimensoes acima do limite.
+2. Ajustar a API para largura e altura independentes, com limite maximo de 256 x 256.
+3. Implementar testes para dimensoes minimas, nao quadradas, 128 x 128,
+   256 x 256 e rejeicao de dimensoes acima do limite.
 4. Implementar RGB332 somente depois de especificar identificador, ordem dos canais, empacotamento e reconstrucao. Essa condicao foi satisfeita pela Issue #38.
 5. Testar round-trip, limites, dados truncados e identificadores desconhecidos.
 
-**Criterio de aceite:** TX e RX interpretam a representacao pelos metadados/descritor; testes automatizados cobrem grayscale e RGB332; nenhum teste ou exemplo sugere suporte a resolucoes maiores que 128 x 128 nesta fase.
+**Criterio de aceite:** TX e RX interpretam a representacao pelos
+metadados/descritor; testes automatizados cobrem grayscale, RGB332 e AVIF
+Tiled; todos os codecs atuais aceitam até 256 x 256.
 
 ### Etapa C — controle de erros parametrizavel
 
@@ -179,7 +183,9 @@ Plano de teste desejado:
 
 ### 3.1 Imagens maiores por tiles
 
-No futuro, imagens com dimensoes superiores a 128 x 128 poderao ser divididas em uma grade de tiles de ate 128 x 128, transmitidos e remontados como uma imagem maior.
+Imagens com dimensoes superiores a 256 x 256 continuam futuras. O AVIF Tiled
+v3 usa uma grade de tiles de até 128 x 128 dentro do limite lógico atual de
+256 x 256; grayscale e RGB332 usam a mesma faixa dimensional sem tiling.
 
 A ideia e semelhante, em nivel conceitual, a transmissao segmentada de imagens encontrada em solucoes como Icom D-STAR/RS-MS1A. Isso e uma referencia de inspiracao, nao uma exigencia de compatibilidade ou de reproduzir o protocolo do Icom.
 
@@ -190,7 +196,8 @@ Possiveis beneficios a estudar:
 - priorizar regioes;
 - permitir refinamento progressivo.
 
-Nao implementar tiling, coordenadas de tiles ou remontagem de imagem grande nesta rodada.
+Nao implementar tiling, coordenadas de tiles ou remontagem de imagem maior que
+256 x 256 nesta rodada.
 
 ### 3.2 Perfis predefinidos
 
@@ -274,7 +281,7 @@ módulos existentes de codec.
   Linux cedo e não anunciar Firefox/Safari sem adaptador alternativo
   comprovado.
 - Preservar wire format MM1 v1, o codec e os testes existentes. Respeitar os
-  limites atuais: grayscale 128 x 128 e RGB332 64 x 64.
+  limites atuais: grayscale, RGB332 e AVIF Tiled 256 x 256.
 - Manter criptografia e chaves sob responsabilidade do MeshCore. Não registrar
   material criptográfico.
 - FEC continua opt-in; ACK/NACK, retransmissão de aplicação e transmissão

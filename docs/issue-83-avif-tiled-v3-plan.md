@@ -229,17 +229,17 @@ identidade confiável se tornar requisito.
 
 ## 8. Limites e memória
 
-Para a primeira implementação, recomenda-se preservar o limite atual de
-`128x128` da imagem lógica. Isso evita alterar globalmente `ImageMetadata`,
-`EncodedAvifImage`, Grayscale, RGB332 e o parser MM1.
+Para a implementação atual, o limite lógico do AVIF Tiled v3 é `256x256`.
+Grayscale e RGB332 preservam seus limites próprios; a expansão específica do
+AVIF não altera o cabeçalho MM1, o descritor ou os limites desses codecs.
 
 Limites operacionais v3:
 
 | Recurso | Limite |
 |---|---:|
-| largura lógica inicial | 128 |
-| altura lógica inicial | 128 |
-| área lógica inicial | 16.384 pixels |
+| largura lógica | 256 |
+| altura lógica | 256 |
+| área lógica máxima | 65.536 pixels |
 | tile nominal | `1..128` |
 | tiles por sessão | 16.384 |
 | bytes por tile | 262.144 |
@@ -459,9 +459,9 @@ deixar a integração como pendência separada.
 ### 13.1 Limite de tiles
 
 O limite de 4096 foi rejeitado por não permitir a combinação válida de imagem
-128x128 com tiles 1x1. O limite aprovado é **16.384 tiles por sessão**, igual à
-área máxima da imagem lógica. Ele é aplicado ao descritor, ao tiler, ao
-packetizer e ao reassembler.
+128x128 com tiles 1x1. O limite aprovado continua sendo **16.384 tiles por
+sessão**; imagens 256x256 permanecem sujeitas a esse limite de grade. Ele é
+aplicado ao descritor, ao tiler, ao packetizer e ao reassembler.
 
 ### 13.2 Partes, payload e fragmentos
 
@@ -503,7 +503,7 @@ Essas decisões e o contrato completo estão em
 2. Proibição de sessões ambíguas no mesmo contexto.
 3. Mapeamento de subsampling `0..3`.
 4. Limites operacionais corrigidos.
-5. `128x128` como limite lógico inicial.
+5. `256x256` como limite lógico atual do AVIF Tiled v3.
 6. Política limitada de registros antes do descritor.
 7. Timeouts operacionais configuráveis e testáveis com relógio injetável.
 8. Separação definitiva dos reassemblers v1/v2/v3.

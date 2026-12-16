@@ -108,7 +108,7 @@ class DescriptorTests(unittest.TestCase):
             TransmissionDescriptor.from_payload(memoryview(bytes(256)).cast("I"))
 
     def test_supported_levels_and_dimension_boundaries(self) -> None:
-        for width, height in ((1, 1), (128, 1), (1, 128), (128, 128)):
+        for width, height in ((1, 1), (256, 1), (1, 256), (256, 256)):
             for levels in (2, 4, 8, 16, 256):
                 with self.subTest(width=width, height=height, levels=levels):
                     length = (width * height * (levels.bit_length() - 1) + 7) // 8
@@ -321,7 +321,6 @@ class DescriptorTransmissionTests(unittest.TestCase):
         for invalid in (
             replace(last, total_fragments=65535, flags=4),
             replace(last, payload=bytes(3)),
-            replace(last, metadata=ImageMetadata(65, 1, 0, codec=CODEC_RGB332)),
             replace(last, metadata=ImageMetadata(2, 2, 32)),
             replace(last, metadata=ImageMetadata(2, 2, 16, codec=255)),
             replace(last, metadata=ImageMetadata(2, 2, 16, version=2)),

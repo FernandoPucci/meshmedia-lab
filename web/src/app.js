@@ -388,7 +388,7 @@ async function showPartialIncomingImage(key, session) {
 function updateImageParameterControls() {
   const rgb332 = elements.imageCodec.value === "rgb332";
   const avif = elements.imageCodec.value === "avif";
-  const maxDimension = rgb332 ? 64 : 128;
+  const maxDimension = 256;
   const normalizeDimension = (value) =>
     Math.min(maxDimension, Math.max(1, Math.round(Number(value) || 32)));
   elements.imageWidth.max = String(maxDimension);
@@ -399,6 +399,8 @@ function updateImageParameterControls() {
   elements.imageQuality.disabled = !avif;
   if (avif && !["legacy", "avif-tiled"].includes(elements.imageTransmissionMode.value)) {
     elements.imageTransmissionMode.value = "legacy";
+  } else if (!avif && elements.imageTransmissionMode.value === "avif-tiled") {
+    elements.imageTransmissionMode.value = "tiled";
   }
   for (const option of elements.imageTransmissionMode.options) {
     option.disabled = avif && !["legacy", "avif-tiled"].includes(option.value);

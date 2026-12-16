@@ -102,13 +102,13 @@ class Rgb332CodecTests(unittest.TestCase):
         self.assertEqual(len(encoded.data), 6)
         self.assertEqual((len(decoded), len(decoded[0])), (2, 3))
 
-    def test_round_trip_has_expected_size_at_32_and_64(self) -> None:
+    def test_round_trip_has_expected_size_at_32_64_and_256(self) -> None:
         source = (
             ((0, 0, 0), (255, 0, 0)),
             ((0, 255, 0), (0, 0, 255)),
         )
 
-        for dimension in (32, 64):
+        for dimension in (32, 64, 256):
             with self.subTest(dimension=dimension):
                 encoded = Rgb332Encoder(
                     width=dimension,
@@ -149,13 +149,13 @@ class Rgb332CodecTests(unittest.TestCase):
             with self.subTest(width=width):
                 with self.assertRaisesRegex(
                     Rgb332EncodingError,
-                    "width.*between 1 and 64",
+                    "width.*between 1 and 256",
                 ):
                     Rgb332Encoder(width=width, height=1)
 
                 with self.assertRaisesRegex(
                     Rgb332EncodingError,
-                    "width.*between 1 and 64",
+                    "width.*between 1 and 256",
                 ):
                     EncodedRgb332Image(width=width, height=1, data=b"")
 
@@ -163,22 +163,22 @@ class Rgb332CodecTests(unittest.TestCase):
             with self.subTest(height=height):
                 with self.assertRaisesRegex(
                     Rgb332EncodingError,
-                    "height.*between 1 and 64",
+                    "height.*between 1 and 256",
                 ):
                     Rgb332Encoder(width=1, height=height)
 
                 with self.assertRaisesRegex(
                     Rgb332EncodingError,
-                    "height.*between 1 and 64",
+                    "height.*between 1 and 256",
                 ):
                     EncodedRgb332Image(width=1, height=height, data=b"")
 
-    def test_encoder_rejects_dimensions_above_64(self) -> None:
-        with self.assertRaisesRegex(Rgb332EncodingError, "width.*64"):
-            Rgb332Encoder(width=65, height=1)
+    def test_encoder_rejects_dimensions_above_256(self) -> None:
+        with self.assertRaisesRegex(Rgb332EncodingError, "width.*256"):
+            Rgb332Encoder(width=257, height=1)
 
-        with self.assertRaisesRegex(Rgb332EncodingError, "height.*64"):
-            Rgb332Encoder(width=1, height=65)
+        with self.assertRaisesRegex(Rgb332EncodingError, "height.*256"):
+            Rgb332Encoder(width=1, height=257)
 
     def test_encoded_image_rejects_truncated_or_extra_data(self) -> None:
         for data in (b"", b"123", b"12345"):
@@ -186,14 +186,14 @@ class Rgb332CodecTests(unittest.TestCase):
                 with self.assertRaises(Rgb332EncodingError):
                     EncodedRgb332Image(width=2, height=2, data=data)
 
-    def test_encoded_image_accepts_64_by_64(self) -> None:
+    def test_encoded_image_accepts_256_by_256(self) -> None:
         encoded = EncodedRgb332Image(
-            width=64,
-            height=64,
-            data=bytes(64 * 64),
+            width=256,
+            height=256,
+            data=bytes(256 * 256),
         )
 
-        self.assertEqual(len(encoded.data), 4096)
+        self.assertEqual(len(encoded.data), 65536)
 
     def test_encoded_image_exposes_rgb332_metadata(self) -> None:
         encoded = EncodedRgb332Image(width=32, height=32, data=bytes(1024))

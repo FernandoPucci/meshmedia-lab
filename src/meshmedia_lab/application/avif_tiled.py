@@ -8,7 +8,12 @@ from typing import TYPE_CHECKING
 
 from meshmedia_lab.application.render import ProgressiveTileRenderer
 from meshmedia_lab.codec.avif import AvifDecoder, AvifEncoder, EncodedAvifImage
-from meshmedia_lab.media import CODEC_AVIF, ImageMetadata
+from meshmedia_lab.media import (
+    CODEC_AVIF,
+    MAX_IMAGE_HEIGHT,
+    MAX_IMAGE_WIDTH,
+    ImageMetadata,
+)
 from meshmedia_lab.protocol.avif_tiled import (
     CompleteEncodedTile,
     EncodedTileBytes,
@@ -56,8 +61,14 @@ class EncodedAvifTileImage:
 def tile_geometries(
     width: int, height: int, tile_width: int, tile_height: int
 ) -> tuple[TileGeometry, ...]:
-    if not 1 <= width <= 128 or not 1 <= height <= 128:
-        raise AvifTiledApplicationError("image dimensions must be between 1 and 128")
+    if (
+        not 1 <= width <= MAX_IMAGE_WIDTH
+        or not 1 <= height <= MAX_IMAGE_HEIGHT
+    ):
+        raise AvifTiledApplicationError(
+            "image dimensions must be between "
+            f"1 and {MAX_IMAGE_WIDTH}"
+        )
     if not 1 <= tile_width <= 128 or not 1 <= tile_height <= 128:
         raise AvifTiledApplicationError("tile dimensions must be between 1 and 128")
     columns = (width + tile_width - 1) // tile_width

@@ -6,6 +6,13 @@ do software ou do protocolo.
 
 ## [Unreleased]
 
+### WebApp — defaults AVIF e resolução
+
+- A WebApp passa a selecionar AVIF por padrão, usa Legacy como transmissão
+  inicial e mantém `128x128` como resolução inicial.
+- Grayscale, RGB332, AVIF e AVIF Tiled passam a aceitar até `256x256`.
+- Removido o rótulo “experimental” da opção AVIF.
+
 ### WebApp — carregamento do pipeline AVIF Tiled no Pyodide
 
 - Incluídos no runtime browser-only os módulos `application/avif_tiled.py` e

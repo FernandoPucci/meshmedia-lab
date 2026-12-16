@@ -65,7 +65,7 @@ Offsets relativos ao inicio do **corpo**, isto e, payload offset 3:
 | 1 | 1 | descriptor_flags | `0`; bits reservados rejeitados |
 | 2 | 1 | media_type | `0x01` IMAGE |
 | 3 | 1 | codec | `0x01` grayscale, `0x02` RGB332 |
-| 4 | 2 | width | Grayscale `1..128`, RGB332 `1..64` |
+| 4 | 2 | width | Grayscale e RGB332 `1..256` |
 | 6 | 2 | height | Independente de width; mesmos limites |
 | 8 | 2 | levels | Grayscale `2,4,8,16,256`; RGB332 `0` |
 | 10 | 4 | encoded_length | Obrigatorio, nao inclui descritor/header/CRC |

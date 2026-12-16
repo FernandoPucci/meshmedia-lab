@@ -55,8 +55,8 @@ Cada execucao deve registrar todos os valores abaixo.
 | Perda em rajada | Cenarios futuros; o simulador atual nao suporta |
 | Repeticoes | Numero fixo por celula, com seed registrada |
 
-Dimensoes superiores a 128 x 128, tiling e imagens compostas nao fazem parte
-desta matriz inicial.
+Dimensoes superiores a 256 x 256 e imagens compostas nao fazem parte desta
+matriz inicial. O AVIF Tiled usa tiling dentro do limite de 256 x 256.
 
 ## 4. Modos de controle de erros
 
@@ -172,7 +172,7 @@ alterar o layout do cabecalho.
 | Ambiente | Memoria local, UDP localhost e MM1 local |
 | Codec colorido | RGB332 (`codec=0x02`) |
 | Dimensoes | `32x32` e `64x64` |
-| Limite da API experimental | `1..64` por dimensao |
+| Limite da API | `1..256` por dimensao |
 | Grayscale principal | Packed, `16` niveis |
 | Payload para custo | `64` bytes |
 | Compressao | Nenhuma |
