@@ -6,6 +6,7 @@ import {
   decodePackets,
   decodePartialPackets,
   inspectPacket,
+  prepareAvifTiledTransmission,
   prepareEncodedTransmission,
   prepareTransmission,
 } from "./pyodide-codec.js";
@@ -328,6 +329,7 @@ function armIncomingImageTimeout(key, session) {
     ) {
       return;
     }
+    session.quarantined = true;
     const missing = getMissingIncomingImageFragments(session);
     updateReceivedImageProgress(session, " — sem novos pacotes; recepção incompleta.");
     addActivity(
@@ -395,11 +397,11 @@ function updateImageParameterControls() {
   elements.imageHeight.value = String(normalizeDimension(elements.imageHeight.value));
   elements.imageLevels.disabled = rgb332 || avif;
   elements.imageQuality.disabled = !avif;
-  if (avif) {
+  if (avif && !["legacy", "avif-tiled"].includes(elements.imageTransmissionMode.value)) {
     elements.imageTransmissionMode.value = "legacy";
   }
   for (const option of elements.imageTransmissionMode.options) {
-    option.disabled = avif && option.value !== "legacy";
+    option.disabled = avif && !["legacy", "avif-tiled"].includes(option.value);
   }
 }
 
@@ -442,6 +444,27 @@ function drawPixels(canvas, pixels) {
     elements.improveReceivedImageButton.disabled = false;
     elements.saveReceivedImageButton.disabled = false;
   }
+}
+
+function drawTilePixels(canvas, pixels, x, y) {
+  const width = pixels[0]?.length || 0;
+  const height = pixels.length;
+  if (!width || !height) {
+    return;
+  }
+  const imageData = new ImageData(width, height);
+  for (let row = 0; row < height; row += 1) {
+    for (let column = 0; column < width; column += 1) {
+      const pixel = pixels[row][column];
+      const offset = (row * width + column) * 4;
+      imageData.data[offset] = pixel[0];
+      imageData.data[offset + 1] = pixel[1];
+      imageData.data[offset + 2] = pixel[2];
+      imageData.data[offset + 3] = 255;
+    }
+  }
+  canvas.getContext("2d").putImageData(imageData, x, y);
+  canvas.hidden = false;
 }
 
 function improveReceivedImage() {
@@ -545,6 +568,73 @@ function imageRequest() {
     transmission_mode: elements.imageTransmissionMode.value,
     image_id: randomImageId(),
   };
+}
+
+function resizeRgbPixels(pixels, width, height) {
+  const sourceHeight = pixels.length;
+  const sourceWidth = pixels[0]?.length || 0;
+  return Array.from({ length: height }, (_, y) =>
+    Array.from({ length: width }, (_, x) =>
+      pixels[
+        Math.min(sourceHeight - 1, Math.floor(y * sourceHeight / height))
+      ][
+        Math.min(sourceWidth - 1, Math.floor(x * sourceWidth / width))
+      ],
+    ),
+  );
+}
+
+function cropPixels(pixels, x, y, width, height) {
+  return pixels.slice(y, y + height).map((row) => row.slice(x, x + width));
+}
+
+async function prepareBrowserAvifTiled(request) {
+  const tileWidth = 16;
+  const tileHeight = 16;
+  const pixels = resizeRgbPixels(request.pixels, request.width, request.height);
+  const columns = Math.ceil(request.width / tileWidth);
+  const rows = Math.ceil(request.height / tileHeight);
+  const tiles = [];
+  const strategies = new Set();
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const width = Math.min(tileWidth, request.width - column * tileWidth);
+      const height = Math.min(tileHeight, request.height - row * tileHeight);
+      const encoded = await encodeAvif(
+        cropPixels(pixels, column * tileWidth, row * tileHeight, width, height),
+        {
+          width,
+          height,
+          quality: Number(elements.imageQuality.value) / 100,
+        },
+      );
+      strategies.add(encoded.strategy);
+      tiles.push({
+        tile_index: row * columns + column,
+        bytes: Array.from(encoded.bytes),
+      });
+    }
+  }
+  const result = await prepareAvifTiledTransmission(
+    {
+      ...request,
+      transmission_mode: "avif-tiled",
+      tile_width: tileWidth,
+      tile_height: tileHeight,
+      quality: Number(elements.imageQuality.value),
+      speed: 6,
+      subsampling_id: 1,
+      tiles,
+    },
+    handleRuntimeStatus,
+  );
+  result.browser_codec = {
+    strategy: [...strategies].join(", "),
+    quality: Number(elements.imageQuality.value),
+    speed: 6,
+    subsampling: "4:2:0",
+  };
+  return result;
 }
 
 function displayEstimate(result) {
@@ -773,28 +863,33 @@ async function prepareImage(event) {
     const request = imageRequest();
     let result;
     if (request.codec === "avif") {
-      setImageStatus("Codificando AVIF nativamente no navegador…");
-      const encoded = await encodeAvif(sourceImage.pixels, {
-        width: request.width,
-        height: request.height,
-        quality: Number(elements.imageQuality.value) / 100,
-      });
-      result = await prepareEncodedTransmission(
-        {
-          codec: "avif",
-          encoded_bytes: Array.from(encoded.bytes),
-          width: encoded.width,
-          height: encoded.height,
-          payload: request.payload,
-          image_id: request.image_id,
-          transmission_mode: "legacy",
-        },
-        handleRuntimeStatus,
-      );
-      result.browser_codec = {
-        strategy: encoded.strategy,
-        quality: Number(elements.imageQuality.value),
-      };
+      if (request.transmission_mode === "avif-tiled") {
+        setImageStatus("Codificando tiles AVIF independentes no navegador…");
+        result = await prepareBrowserAvifTiled(request);
+      } else {
+        setImageStatus("Codificando AVIF nativamente no navegador…");
+        const encoded = await encodeAvif(sourceImage.pixels, {
+          width: request.width,
+          height: request.height,
+          quality: Number(elements.imageQuality.value) / 100,
+        });
+        result = await prepareEncodedTransmission(
+          {
+            codec: "avif",
+            encoded_bytes: Array.from(encoded.bytes),
+            width: encoded.width,
+            height: encoded.height,
+            payload: request.payload,
+            image_id: request.image_id,
+            transmission_mode: "legacy",
+          },
+          handleRuntimeStatus,
+        );
+        result.browser_codec = {
+          strategy: encoded.strategy,
+          quality: Number(elements.imageQuality.value),
+        };
+      }
     } else {
       setImageStatus("Preparando a imagem com o codec Python…");
       result = await prepareTransmission(request, handleRuntimeStatus);
@@ -957,6 +1052,50 @@ async function processIncomingChannelData({
     getIncomingImagePackets(session),
     handleIncomingRuntimeStatus,
   );
+  if (session.tiled && result.tiled_version === 3) {
+    if (
+      elements.receivedImageCanvas.width !== session.metadata.width
+      || elements.receivedImageCanvas.height !== session.metadata.height
+    ) {
+      drawPixels(
+        elements.receivedImageCanvas,
+        Array.from(
+          { length: session.metadata.height },
+          () => Array.from(
+            { length: session.metadata.width },
+            () => [0, 0, 0],
+          ),
+        ),
+      );
+    }
+    for (const tile of result.encoded_tiles || []) {
+      if (session.decodedTiles.has(tile.tile_index)) {
+        continue;
+      }
+      const decoded = await decodeAvif(tile.encoded_bytes || []);
+      drawTilePixels(
+        elements.receivedImageCanvas,
+        decoded.pixels,
+        tile.x,
+        tile.y,
+      );
+      session.decodedTiles.add(tile.tile_index);
+    }
+    elements.receivedImageTiles.textContent =
+      `${session.decodedTiles.size}/${result.tile_count || "?"}`;
+    elements.receivedImageStatus.textContent =
+      `Imagem AVIF Tiled ${session.imageId}: `
+      + `${session.decodedTiles.size}/${result.tile_count || "?"} tile(s) completos; `
+      + `${session.packets.size}/${session.total} mensagem(ns).`;
+    displayReceivedImageMetadata(session);
+    if (!result.complete) {
+      return;
+    }
+    clearIncomingImageTimeout(session);
+    addActivity(`Imagem AVIF Tiled ${session.imageId} recebida no canal ${channelIdx}.`, receivedAt);
+    incomingImageSessions.delete(key);
+    return;
+  }
   if (session.tiled && result.pixels) {
     drawPixels(elements.receivedImageCanvas, result.pixels);
     elements.receivedImageTiles.textContent =

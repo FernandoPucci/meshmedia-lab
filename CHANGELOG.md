@@ -6,6 +6,19 @@ do software ou do protocolo.
 
 ## [Unreleased]
 
+### Issues #83/#84 — especificação AVIF Tiled v3
+
+- Formalizada a arquitetura de tiles AVIF independentes, packetização de bytes,
+  reassembly sem dependência de codec e renderização progressiva.
+- Registrados o descritor v3 de 24 bytes, o registro TL v3 de 20 bytes, flags,
+  parâmetros AVIF, subsampling e vetores normativos sem alterar MM1 v1 ou
+  tiled/RLE v2.
+- Corrigido o limite de 4096 para 16.384 tiles, permitindo a grade 128x128 com
+  tiles 1x1; documentados limites de partes, memória, sessões e quarentena.
+- Implementados packetizer/reassembler de bytes, encoder/decoder progressivo
+  local e integração incremental da WebApp; a validação de hardware MeshCore
+  continua pendente.
+
 ### Issue #73 — contrato de codec independente do transporte
 
 - Formalizada a separacao entre aplicacao cliente, codec, MM1, MeshCore e

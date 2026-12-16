@@ -250,16 +250,17 @@
             <label class="field-group">
                 <span
                   class="field-label tooltip-label"
-                  title="Legacy envia os dados diretamente. Descriptor inclui um descritor inline. Tiled RLE transmite tiles independentes com múltiplos registros por payload. AVIF usa somente Legacy nesta etapa."
+                  title="Legacy envia os dados diretamente. Descriptor inclui um descritor inline. Tiled RLE transmite tiles independentes com múltiplos registros por payload. AVIF Tiled v3 transmite um AVIF completo por tile."
                 >Transmissão</span>
                 <select
                   id="image-transmission-mode"
                   class="field"
-                  title="Escolha entre Legacy, Descriptor inline ou Tiled RLE com múltiplos registros por payload. AVIF usa somente Legacy."
+                  title="Escolha entre Legacy, Descriptor inline, Tiled RLE ou AVIF Tiled v3. O modo AVIF Tiled usa encoder AVIF do navegador e framing Python via Pyodide."
                 >
                 <option value="legacy">Legacy</option>
                 <option value="descriptor">Descriptor</option>
                 <option value="tiled" selected>Tiled RLE</option>
+                <option value="avif-tiled">AVIF Tiled v3</option>
               </select>
             </label>
           </div>

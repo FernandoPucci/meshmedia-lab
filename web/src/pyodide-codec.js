@@ -29,6 +29,7 @@ const PYTHON_FILES = [
   "protocol/packet.py",
   "protocol/reassembler.py",
   "protocol/tiled.py",
+  "protocol/avif_tiled.py",
   "simulation/__init__.py",
   "simulation/channel.py",
   "transport/__init__.py",
@@ -55,6 +56,9 @@ from meshmedia_lab.protocol import (
     Packet,
     Reassembler,
     TileReassembler,
+    TileByteReassembler,
+    TileBytePacketizer,
+    EncodedTileBytes,
     packetize_tiles,
     parse_tile_records,
 )
@@ -258,6 +262,67 @@ def browser_prepare_encoded(request_json):
     )
 
 
+def browser_prepare_avif_tiled(request_json):
+    request = json.loads(request_json)
+    if request["codec"] != "avif" or request["transmission_mode"] != "avif-tiled":
+        raise ValueError("AVIF Tiled v3 requer codec AVIF e modo avif-tiled")
+    width = int(request["width"])
+    height = int(request["height"])
+    tile_width = int(request["tile_width"])
+    tile_height = int(request["tile_height"])
+    metadata = ImageMetadata(width, height, 0, codec=CODEC_AVIF)
+    tiles = tuple(
+        EncodedTileBytes(int(tile["tile_index"]), bytes(tile["bytes"]))
+        for tile in request["tiles"]
+    )
+    descriptor = TransmissionDescriptor(
+        metadata=metadata,
+        encoded_length=sum(len(tile.data) for tile in tiles),
+        version=3,
+        compression_id=0,
+        codec_parameters=bytes((
+            1,
+            int(request["quality"]),
+            int(request["speed"]),
+            int(request["subsampling_id"]),
+        )),
+        tile_width=tile_width,
+        tile_height=tile_height,
+        tile_columns=(width + tile_width - 1) // tile_width,
+        tile_rows=(height + tile_height - 1) // tile_height,
+    )
+    packets = TileBytePacketizer(int(request["payload"])).packetize(
+        tiles,
+        image_id=int(request["image_id"]),
+        metadata=metadata,
+        descriptor=descriptor,
+    )
+    raw_packets = [list(packet.to_bytes()) for packet in packets]
+    return json.dumps({
+        "image_id": int(request["image_id"]),
+        "codec": "avif",
+        "metadata": _metadata_dict(metadata),
+        "encoded_length": descriptor.encoded_length,
+        "transmitted_image_bytes": descriptor.encoded_length,
+        "compressed_length": descriptor.encoded_length,
+        "packet_count": len(raw_packets),
+        "packet_bytes": sum(len(packet) for packet in raw_packets),
+        "payload_limit": int(request["payload"]),
+        "overhead_bytes": sum(len(packet) for packet in raw_packets)
+        - descriptor.encoded_length,
+        "average_payload_occupancy_percent": (
+            100 * descriptor.encoded_length
+            / (len(raw_packets) * int(request["payload"]))
+            if raw_packets else 0
+        ),
+        "tiled": True,
+        "tiled_version": 3,
+        "tile_count": len(tiles),
+        "packets": raw_packets,
+        "preview_pixels": None,
+    })
+
+
 def browser_inspect_packet(packet_json):
     packet = Packet.from_bytes(bytes(json.loads(packet_json)))
     result = {
@@ -275,7 +340,7 @@ def browser_inspect_packet(packet_json):
         descriptor_version = descriptor.version
     try:
         result["tile_records"] = len(parse_tile_records(payload))
-        result["tiled"] = descriptor_version == 2 or packet.fragment_number != 0
+        result["tiled"] = descriptor_version in (2, 3) or packet.fragment_number != 0
         result["descriptor_version"] = descriptor_version
     except Exception:
         result["tile_records"] = 0
@@ -339,6 +404,55 @@ def _browser_decode_tiled_packets(raw_packets):
     }
 
 
+def _browser_decode_avif_tiled_packets(raw_packets):
+    reassembler = TileByteReassembler()
+    valid_fragments = set()
+    invalid_packets = []
+    metadata = None
+    encoded_tiles = []
+    for raw_packet in raw_packets:
+        try:
+            packet = Packet.from_bytes(bytes(raw_packet))
+            metadata = metadata or packet.metadata
+            valid_fragments.add(packet.fragment_number)
+            decoded = reassembler.add(packet)
+            ready = ([] if decoded is None else [decoded]) + list(
+                reassembler.drain_ready()
+            )
+            encoded_tiles.extend({
+                "tile_index": tile.tile_index,
+                "x": tile.x,
+                "y": tile.y,
+                "width": tile.width,
+                "height": tile.height,
+                "encoded_bytes": list(tile.data),
+            } for tile in ready)
+        except Exception as error:
+            invalid_packets.append(str(error))
+    expected_tiles = (
+        reassembler.descriptor.tile_columns * reassembler.descriptor.tile_rows
+        if reassembler.descriptor is not None else None
+    )
+    return {
+        "complete": reassembler.is_complete,
+        "tiled": True,
+        "tiled_version": 3,
+        "rejected": reassembler.rejected,
+        "received_fragments": len(valid_fragments),
+        "missing_fragments": [
+            number for number in range(reassembler._total_fragments or 0)
+            if number not in valid_fragments
+        ],
+        "completed_tiles": list(reassembler.completed_tiles),
+        "tile_count": expected_tiles,
+        "missing_tiles": list(reassembler.missing_tiles),
+        "invalid_packets": invalid_packets,
+        "metadata": _metadata_dict(metadata) if metadata is not None else None,
+        "encoded_tiles": encoded_tiles,
+        "pixels": None,
+    }
+
+
 def browser_decode_packets(packets_json):
     raw_packets = json.loads(packets_json)
     for raw_packet in raw_packets:
@@ -348,6 +462,10 @@ def browser_decode_packets(packets_json):
                 descriptor, _ = TransmissionDescriptor.from_payload(candidate.payload)
                 if descriptor.version == 2:
                     return json.dumps(_browser_decode_tiled_packets(raw_packets))
+                if descriptor.version == 3:
+                    return json.dumps(
+                        _browser_decode_avif_tiled_packets(raw_packets)
+                    )
         except Exception:
             continue
     reassembler = Reassembler()
@@ -395,6 +513,14 @@ def browser_decode_partial_packets(packets_json):
                     result = _browser_decode_tiled_packets(raw_packets)
                     result["partial"] = not result["complete"]
                     result["reason"] = None
+                    return json.dumps(result)
+                if descriptor.version == 3:
+                    result = _browser_decode_avif_tiled_packets(raw_packets)
+                    result["partial"] = not result["complete"]
+                    result["reason"] = (
+                        None if result["encoded_tiles"]
+                        else "nenhum tile AVIF completo disponível"
+                    )
                     return json.dumps(result)
         except Exception:
             continue
@@ -495,10 +621,14 @@ async function findPythonSourceBase() {
     const tiledResponse = await fetch(
       new URL("protocol/tiled.py", candidate),
     );
+    const avifTiledResponse = await fetch(
+      new URL("protocol/avif_tiled.py", candidate),
+    );
     if (
       mediaResponse.ok
       && descriptorResponse.ok
       && tiledResponse.ok
+      && avifTiledResponse.ok
       && (await descriptorResponse.text()).includes("COMPRESSION_RLE")
       && (await tiledResponse.text()).includes("TILE_VERSION = 2")
     ) {
@@ -566,6 +696,9 @@ export async function prepareEncodedTransmission(request, onStatus) {
   return callPython("browser_prepare_encoded", request, onStatus);
 }
 
+export async function prepareAvifTiledTransmission(request, onStatus) {
+  return callPython("browser_prepare_avif_tiled", request, onStatus);
+}
 export async function inspectPacket(packet, onStatus) {
   return callPython("browser_inspect_packet", packet, onStatus);
 }
